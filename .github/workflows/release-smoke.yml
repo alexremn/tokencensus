@@ -57,7 +57,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download -R alexremn/tokencensus -p '*_windows_amd64.zip'
-          unzip -q ./*.zip tokencensus.exe
+          7z x ./*.zip tokencensus.exe >/dev/null
           cygpath -w "$PWD" >>"$GITHUB_PATH"
       - name: A made-up token is found, fails the gate and is not shown
         run: |
