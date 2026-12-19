@@ -3,6 +3,8 @@
 package discover
 
 import (
+	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -142,11 +144,20 @@ func (f *file) inspect(at *place, value string, line, step int, h classify.Hint)
 	lines := strings.Split(value, "\n")
 	for i := 0; i < len(lines); i++ {
 		piece, more, complete := readPEM(lines[i], lines[i+1:])
-		// Not the whole line: a piece can be cut, and the sweep takes the rest.
-		for j, text := range strings.Split(piece, "\n") {
+		block, pieceHint := lines[i:i+more+1], h
+		for j, text := range block {
 			f.note(text, line+(i+j)*step)
 		}
-		if t, ok := f.inspector.Inspect(piece, h); ok {
+		if strings.Contains(piece, pemBegin) {
+			// A block is one credential at most, but the tokens in it, and next
+			// to it on its lines, are others.
+			rest := f.cutTokens(strings.Join(block, "\n"), h, func(offset int, t classify.Token) {
+				f.add(finding.KindCredential, at, line+(i+offset)*step, t)
+				found, pieceHint.PatternOnly = true, true
+			})
+			piece, _, _ = readPEM(rest, nil)
+		}
+		if t, ok := f.inspector.Inspect(piece, pieceHint); ok {
 			f.add(finding.KindCredential, at, line+i*step, t)
 			found = true
 		}
@@ -158,6 +169,31 @@ func (f *file) inspect(at *place, value string, line, step int, h classify.Hint)
 		i += more
 	}
 	return found
+}
+
+// tokenWord matches the words that eachWord visits.
+var tokenWord = regexp.MustCompile(fmt.Sprintf(`[A-Za-z0-9_.-]{%d,}`, minTokenBytes))
+
+// cutTokens returns a text with PEM lines without its tokens of a known shape,
+// and calls found for each, with the number of its line in the text.
+func (f *file) cutTokens(text string, h classify.Hint, found func(offset int, t classify.Token)) string {
+	h.PatternOnly = true
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		parts := strings.Split(line, "-----") // a token can be glued to a PEM line
+		for j, part := range parts {
+			parts[j] = tokenWord.ReplaceAllStringFunc(part, func(word string) string {
+				t, ok := f.inspector.Inspect(word, h)
+				if !ok {
+					return word
+				}
+				found(i, t)
+				return " "
+			})
+		}
+		lines[i] = strings.Join(parts, "-----")
+	}
+	return strings.Join(lines, "\n")
 }
 
 const (

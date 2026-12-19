@@ -5,6 +5,7 @@ package discover
 import (
 	"strings"
 
+	"github.com/alexremn/tokencensus/internal/classify"
 	"github.com/alexremn/tokencensus/internal/finding"
 )
 
@@ -104,6 +105,7 @@ func (f *file) sweep() {
 			pemLine = s.line
 			line := lines[s.line-1]
 			text, _, _ = readPEM(line[strings.LastIndex(line, pemBegin):], lines[s.line:])
+			text = f.cutTokens(text, h, func(int, classify.Token) {}) // they are words of their own
 		}
 		if t, ok := f.inspector.Inspect(text, h); ok {
 			f.add(finding.KindCredential, &place{name: "(other text)"}, s.line, t)

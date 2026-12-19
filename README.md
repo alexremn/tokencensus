@@ -334,7 +334,7 @@ Placeholders with digits or mixed case (`changeme123`) are reported too. A file'
 **Reading a report**
 
 - One credential is reported per line of a value and per comment, the one that can do most. Scan again
-  after you removed it.
+  after you removed it. Where there is a PEM header, the key and every token of a known shape are reported.
 - The secret key next to a session token is known to be temporary in `~/.aws/credentials` only. In an
   `.env` file it scores like a permanent one.
 - A secret used as a key, server or file name is redacted when it has a known shape. Without one, it is

@@ -17,6 +17,11 @@ What changed in each release.
   example files, and scored as a secret of unknown type under a key name.
 - Restricted Stripe keys and the second form of GitLab runner tokens are shown with their own prefix,
   `rk_live_` and `glrtr-`, not with `sk_live_` and `glrt-`.
+- A token behind a PEM header in the same value is found also after an escape such as `\t`, is reported
+  with its key path, and makes an MCP server that is not pinned a finding. All tokens next to and
+  between the lines of a PEM block are reported, not only one of them, and none hides a private key.
+- A workflow or template that fills a private key in from a secret, and holds none, is no longer
+  reported as one.
 
 ## [0.1.0] - 2026-12-19
 

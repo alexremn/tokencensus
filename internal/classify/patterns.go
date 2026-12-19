@@ -202,6 +202,30 @@ const minPEMBody = 64
 // a quoted string, indentation and quotes.
 var pemLayout = strings.NewReplacer(`\n`, "", `\r`, "", "\n", "", "\r", "", " ", "", "\t", "", `"`, "", "'", "")
 
+var (
+	upperCase = regexp.MustCompile(`[A-Z]`)
+	lowerCase = regexp.MustCompile(`[a-z]`)
+	variable  = regexp.MustCompile(`\{\{[A-Za-z0-9_.|-]*\}\}|\$\{\w*\}`)
+	keyPiece  = regexp.MustCompile(`[A-Za-z0-9+/=]{16,}`) // a line of a key, or a part of it
+)
+
+// fillsIn reports whether a body without its layout is a template or a script
+// that puts a key in its place: it refers to a variable, and its long pieces are
+// shorter than a key together or are all names and paths, where one character in
+// eight or fewer is upper case. A line of a key has many letters of both cases.
+func fillsIn(body string) bool {
+	if !strings.Contains(body, "$") && !strings.Contains(body, "{{") {
+		return false
+	}
+	total, isRandom := 0, false
+	for _, piece := range keyPiece.FindAllString(variable.ReplaceAllString(body, " "), -1) {
+		total += len(piece)
+		both := min(len(upperCase.FindAllString(piece, -1)), len(lowerCase.FindAllString(piece, -1)))
+		isRandom = isRandom || both*8 > len(piece)
+	}
+	return total < minPEMBody || !isRandom
+}
+
 // findPrivateKey returns the body of the first private key in value that is not
 // a placeholder. The body is empty when the value holds only the header, and the
 // same for one key however the file wraps it. A body ends at the next "-----",
@@ -211,7 +235,7 @@ func findPrivateKey(p pattern, value string) (body string, ok, placeholder bool)
 		body, _, _ := strings.Cut(value[header[1]:], "-----")
 		body = pemLayout.Replace(body)
 		if body == "" || len(body) >= minPEMBody && distinctBytes(body) >= minDistinctInMatch &&
-			!strings.Contains(strings.ToLower(body), "example") {
+			!strings.Contains(strings.ToLower(body), "example") && !fillsIn(body) {
 			return body, true, false
 		}
 		placeholder = true

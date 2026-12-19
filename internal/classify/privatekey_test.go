@@ -63,6 +63,11 @@ func TestPlaceholderPrivateKeysAreNotCredentials(t *testing.T) {
 		"dots":              "...",
 		"63 characters":     body(62, alnum, 63),
 		"one letter":        strings.Repeat("x", 200),
+		"workflow secret":   "${{ secrets.THE_NAME_OF_THE_SECRET_THAT_HOLDS_THE_DEPLOYMENT_KEY_OF_STAGING }}",
+		"shell variable":    "$(printf '%s' \"$THE_DEPLOYMENT_KEY_OF_STAGING\" | base64 --decode | fold -w 64 | sed 's/ //g')",
+		"camel case names":  "${{ secrets.deploymentKeyOfTheStagingEnvironment }} ${{ secrets.deploymentKeyOfTheProductionEnvironment }} ${theOtherDeploymentKeyOfStaging}",
+		"script with paths": "\" > $HOME/work/deployments/staging/credentials\ncat $HOME/work/deployments/production/credentials >> /var/lib/deployments/staging/keys\n",
+		"chart value":       "{{ .Values.global.deployment.credentials.staging.privateKey | b64dec | indent 4 }}",
 		"documentation key": body(63, alnum, 100) + "EXAMPLE" + body(64, alnum, 100),
 	} {
 		value := pemHeader + "\n" + text + "\n" + pemFooter
@@ -74,6 +79,38 @@ func TestPlaceholderPrivateKeysAreNotCredentials(t *testing.T) {
 	}
 	if _, ok := inspect(pemHeader+"\n"+body(62, alnum, 64)+"\n"+pemFooter, classify.Hint{}); !ok {
 		t.Error("a body of 64 characters, the length of an Ed25519 key, is not reported")
+	}
+}
+
+func TestARealPrivateKeyNextToATemplateExpressionIsFound(t *testing.T) {
+	key := wrap(body(66, alnum+"+/", 1600), 64, "\n")
+	for name, value := range map[string]string{
+		"before the key":    "${{ github.actor }} " + pemHeader + "\n" + key + pemFooter,
+		"in the header":     pemHeader + "\nComment: ${{ github.actor }}\n" + key + pemFooter,
+		"between lines":     pemHeader + "\n" + key[:65] + "{{ .Values.x }}\n" + key[65:] + pemFooter,
+		"after the key":     pemHeader + "\n" + key + "$(date)\n" + pemFooter,
+		"short lines":       pemHeader + "\n# " + wrap(body(67, alnum+"+/", 1600), 40, "\n# ") + "$X\n" + pemFooter,
+		"short Ed25519":     pemHeader + "\n" + wrap(body(68, alnum+"+/", 64), 40, "\n") + "# $X\n" + pemFooter,
+		"lines of a script": "echo '" + pemHeader + "' > $F\necho '" + wrap(body(69, alnum+"+/", 1600), 20, "' >> $F\necho '") + pemFooter + "' >> $F",
+		"line after line":   "echo '" + pemHeader + "' > $F\necho '" + strings.ReplaceAll(strings.TrimSpace(key), "\n", "' >> $F\necho '") + "' >> $F\necho '" + pemFooter + "' >> $F",
+	} {
+		if tok, ok := inspect(value, classify.Hint{PatternOnly: true}); !ok || tok.Rule != "private-key" {
+			t.Errorf("%s: not reported as a private key", name)
+		}
+	}
+}
+
+// Which characters a key has must not decide whether it is found.
+func TestNoShortPrivateKeyIsMissedNextToAVariable(t *testing.T) {
+	missed := 0
+	for seed := range uint64(5000) {
+		value := pemHeader + "' > $F\necho '" + wrap(body(2000+seed, alnum+"+/", 64), 40, "' >> $F\necho '") + pemFooter
+		if _, ok := inspect(value, classify.Hint{PatternOnly: true}); !ok {
+			missed++
+		}
+	}
+	if missed > 5 {
+		t.Errorf("%d of 5000 are missed, want at most 1 in 1000", missed)
 	}
 }
 

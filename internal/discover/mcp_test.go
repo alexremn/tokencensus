@@ -218,6 +218,16 @@ func TestWhatCountsAsAnExactVersion(t *testing.T) {
 	}
 }
 
+func TestAServerWhoseCredentialStandsBehindAHeaderMustBePinned(t *testing.T) {
+	const tool = " | project-mcp mcp | "
+	for _, gap := range []string{" ", `\t`} {
+		res := scanRepo(t, tree{".mcp.json": `{"mcpServers":{"a":{"command":"npx","args":["pkg"],"env":{"C":"` + certHeader + gap + githubPAT() + `"}}}}`})
+		assertFindings(t, res,
+			".mcp.json:1 mcpServers.a | mcp-unpinned-endpoint"+tool+"- unknown",
+			".mcp.json:1 mcpServers.a.env.C | github-pat-classic"+tool+"pat github")
+	}
+}
+
 func TestOnlyTheServerThatHoldsTheCredentialIsBlamed(t *testing.T) {
 	assertFindings(t, scanHome(t, tree{".claude.json": `{"projects":{"/p":{"mcpServers":{
 "clean":{"command":"npx","args":["pkg"]},
