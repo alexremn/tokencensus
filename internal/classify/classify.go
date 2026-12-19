@@ -135,6 +135,8 @@ func (in *Inspector) fromHint(secret string, h Hint) Token {
 			d = Token{Rule: "aws-secret-access-key", Title: "AWS secret access key", Base: 4, Why: "static cloud key"}
 		case isAWSSessionToken(ws):
 			d = Token{Rule: "aws-session-token", Title: "AWS session token", Base: 2, Why: "temporary STS credentials"}
+		case !h.Known && secretWord(ws) == otherKey:
+			d = Token{Rule: "possible-secret", Title: "Possible secret", Base: 1, Why: "random-looking value under a name that only ends in \"key\""}
 		case slices.Contains(ws, "refresh"):
 			d.Base = 3
 		}

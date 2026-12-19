@@ -3,6 +3,7 @@
 package main
 
 import (
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -40,6 +41,48 @@ func TestCheckAppliesThePolicy(t *testing.T) {
 
 		if code != tc.code || stderr.Len() != 0 || !strings.HasSuffix("\n"+stdout.String(), "\n"+tc.last+"\n") {
 			t.Errorf("%s: exit %d, stderr %q, want exit %d and the last line %q", name, code, stderr, tc.code, tc.last)
+		}
+	}
+}
+
+func TestTheDefaultPolicyPassesWhatIsOnlyAPossibleSecret(t *testing.T) {
+	_, random := canary() // has capitals, small letters and digits
+	const hex = "5d41402abc4b2a76b9719d911017c592"
+	for name, tc := range map[string]struct {
+		files map[string]string
+		code  int
+		last  string
+	}{
+		"harmless values": {map[string]string{
+			".env": "CACHE_KEY=v1-deps-" + hex + "\nPUSHER_KEY=" + hex[:20] + "\nFIGMA_FILE_KEY=" + random[:22] + "\n" +
+				"PRIMARY_KEY=550e8400-e29b-41d4-a716-446655440000\nS3_KEY=uploads/2026/" + hex + ".png\n",
+			".mcp.json": `{"mcpServers":{"a":{"command":"x","env":{"cacheKey":"v2-` + hex + `","fileKey":"` + random[2:24] + `"}}}}`,
+		}, 0, "check: PASS · 0 violations · 5 findings"},
+		"one value in two files": {
+			map[string]string{".env": "DATADOG_KEY=" + hex + "\n", "b/.env": "DATADOG_KEY=" + hex + "\n"},
+			0, "check: PASS · 0 violations · 2 findings",
+		},
+		"the name of a secret": {
+			map[string]string{".env": "DATADOG_API_KEY=" + hex + "\n"},
+			2, "check: FAIL · 1 violation (1 fail-on, 0 max-age, 0 world-readable, 0 not-inspected) · 1 finding",
+		},
+	} {
+		files := map[string]credentialFile{}
+		for path, text := range tc.files {
+			files[path] = credentialFile{text, 0o644, 1}
+		}
+		repo := tempDir(t, files)
+		for _, args := range [][]string{{"init", "-q"}, {"add", "."}} {
+			if out, err := exec.Command("git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
+				t.Fatalf("git %s: %v, %s", args[0], err, out)
+			}
+		}
+		e, stdout, stderr := testEnv(t)
+
+		code := run([]string{"check", "--no-home", "--repo", repo, "--fail-on", "high"}, e)
+
+		if code != tc.code || stderr.Len() != 0 || !strings.HasSuffix("\n"+stdout.String(), "\n"+tc.last+"\n") {
+			t.Errorf("%s: exit %d, want %d and the last line %q, got %q", name, code, tc.code, tc.last, stdout)
 		}
 	}
 }

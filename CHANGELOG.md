@@ -13,8 +13,12 @@ What changed in each release.
 ### Added
 
 - A key name that only ends in `KEY`, such as `MISTRAL_KEY` or `SUPABASE_SERVICE_ROLE_KEY`, is a
-  finding when its value looks randomly generated. Names that end in `PW`, `PASSCODE` or `CREDS` are
-  treated like those that end in `PASSWORD` or `CREDENTIALS`. A `check` that passed can fail now.
+  finding, `possible-secret`, when its value looks randomly generated. It is MEDIUM at most, because cache
+  keys and identifiers look the same. So it does not fail a `check` with the default `--fail-on high`, but it
+  can with `--fail-on medium`, `--max-age` or `--fail-world-readable`. A credential of another kind with the same
+  value in another file gets the point for reuse.
+- Names that end in `PW`, `PASSCODE` or `CREDS` are treated like those that end in `PASSWORD` or
+  `CREDENTIALS`. A `check` that passed can fail now because of such a name.
 - The release archives hold the licences of the libraries in the binary, as `THIRD_PARTY_LICENSES`.
 
 ### Fixed

@@ -101,6 +101,25 @@ func isLiteral(v string) bool {
 		!allDigits.MatchString(v) && !pathLike.MatchString(v)
 }
 
+var (
+	// noSecret matches random-looking values that identify something or that
+	// everybody may know: a UUID, a digest, the public half of an SSH host key
+	// or an age key, and the keys that Mapbox, Stripe and Clerk put in every
+	// browser. "pk_" alone is no such sign: ClickUp's personal tokens and
+	// Klaviyo's private keys start with it.
+	noSecret = regexp.MustCompile(`^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$|^(?i:sha[0-9]+:)` +
+		`|^AAAA[A-Za-z0-9+/]+=*$|^age1[a-z0-9]+$|^pk\.eyJ|^pk_(test|live)_`)
+	slashed = regexp.MustCompile(`^/?[A-Za-z0-9._=-]+(/[A-Za-z0-9._=-]+)+$`)
+)
+
+// isIdentifier reports whether v, however random, is no secret by its shape.
+func isIdentifier(v string) bool {
+	// Base64 has a "/" too, but no ".", "_" or "-" with it, and letters of both cases.
+	isPath := slashed.MatchString(v) && (strings.ContainsAny(v, "._-") || v == strings.ToLower(v))
+	return isPath || noSecret.MatchString(v) ||
+		slices.ContainsFunc(words(v), isPublicWord) // sb_publishable_...
+}
+
 // isGenerated reports whether v looks like the output of a random generator and
 // not like words, a version, a date or a path. In random text the kind of
 // character (lower case, upper case, digit) changes often, in words rarely: it

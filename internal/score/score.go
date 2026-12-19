@@ -18,6 +18,11 @@ const (
 	staleDays   = 90
 	oldDays     = 180
 	minPoints   = 1
+	maxGuess    = 3 // MEDIUM
+
+	// rulePossible is the rule of a credential that only its key name and the
+	// look of its value speak for. Cache keys and identifiers look the same.
+	rulePossible = "possible-secret"
 )
 
 // lifetimes are the longest lives, in hours, of credentials whose shape proves
@@ -142,6 +147,9 @@ func points(f finding.Finding, now time.Time) (total int, reasons []string) {
 	}
 	if f.Reuse >= 2 {
 		modify(1, fmt.Sprintf("same credential found in %d files", f.Reuse))
+	}
+	if f.Rule == rulePossible && total > maxGuess {
+		modify(maxGuess-total, "only a key name and a random-looking value speak for a secret: no more than MEDIUM")
 	}
 	if expiryKnown && !isExpiringSoon {
 		reasons = append(reasons, "expires on "+expiry)

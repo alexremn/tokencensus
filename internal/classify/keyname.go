@@ -42,7 +42,7 @@ var keyQualifiers = wordSet("api access secret private auth encryption signing m
 
 // otherKey is the secretWord of a name that only ends in "key", such as
 // MISTRAL_KEY or KEY. There are more vendors than a list can hold, and such a name is
-// also used for what is no secret, so there the value decides: see isGenerated.
+// also used for what is no secret, so there the value decides: see isGenerated and isIdentifier.
 const otherKey = "other key"
 
 // quietKeyWords are the words of a "key" that is no secret even when its value
@@ -121,7 +121,7 @@ func isNamedSecret(ws []string, v string) bool {
 		// Such a name can also say how to authenticate: DB_AUTH=scram-sha-256.
 		return !isAuthMode(v)
 	case otherKey:
-		return isGenerated(v) && !slices.ContainsFunc(words(v), isPublicWord) // sb_publishable_...
+		return isGenerated(v) && !isIdentifier(v)
 	}
 	return true
 }
