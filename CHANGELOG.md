@@ -20,6 +20,7 @@ What changed in each release.
 - A token behind a PEM header in the same value is found also after an escape such as `\t`, is reported
   with its key path, and makes an MCP server that is not pinned a finding. All tokens next to and
   between the lines of a PEM block are reported, not only one of them, and none hides a private key.
+- `tokencensus version` prints `0.1.0` after `go install`, as the released builds do, not `v0.1.0`.
 - A workflow or template that fills a private key in from a secret, and holds none, is no longer
   reported as one.
 
