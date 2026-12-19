@@ -91,7 +91,7 @@ var patterns = []pattern{
 		`\bghu_[A-Za-z0-9]{36,}`, 2, "GitHub App user token: eight hours unless the app turned expiry off"),
 	// Opaque, or stateless since 2026: ghs_APPID_JWT, with a "." only in its JWT.
 	row(ruleInstallation, "GitHub App installation token", "github", finding.ClassOAuthToken, "ghs_",
-		`\bghs_([A-Za-z0-9]{36,}|[A-Za-z0-9.]+_eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)`, 1, "installation token: one hour, or the length of its job for a workflow's GITHUB_TOKEN"),
+		`\bghs_([A-Za-z0-9]{36,}|[A-Za-z0-9.]+_eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})`, 1, "installation token: one hour, or the length of its job for a workflow's GITHUB_TOKEN"),
 	row("github-refresh-token", "GitHub App refresh token", "github", finding.ClassOAuthToken, "ghr_",
 		`\bghr_[A-Za-z0-9]{36,}`, 3, "refresh token: mints new access tokens"),
 	row("gitlab-runner-token", "GitLab runner authentication token", "gitlab", finding.ClassRunnerToken, "glrt-",

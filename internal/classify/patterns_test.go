@@ -173,8 +173,10 @@ func TestAStatelessInstallationTokenIsTheSameCredentialAsAnOpaqueOne(t *testing.
 			t.Errorf("%s: the fingerprint is not that of the whole token", name)
 		}
 	}
-	if tok, ok := inspect("ghs_helper_module_for_the_2nd_installation_step", classify.Hint{PatternOnly: true}); ok {
-		t.Errorf("a long name that starts with ghs_ is reported as %s", tok.Rule)
+	for _, text := range []string{"ghs_helper_module_for_the_2nd_installation_step", "ghs_1_eyJa.a.a", "ghs_12_eyJhbGci.b2.c3"} {
+		if tok, ok := inspect(text, classify.Hint{PatternOnly: true}); ok {
+			t.Errorf("%s is reported as %s", text, tok.Rule)
+		}
 	}
 }
 
