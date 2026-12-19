@@ -30,6 +30,11 @@ archives:
     format_overrides:
       - goos: windows
         formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+      - THIRD_PARTY_LICENSES # of everything in the binary; make check keeps it current
 
 checksum:
   name_template: "checksums.txt"
@@ -84,6 +89,8 @@ release:
 
 changelog:
   use: github
+  # The default names the author, with the email address when GitHub knows no login.
+  format: "{{ .SHA }}: {{ .Message }}"
   sort: asc
   filters:
     exclude:

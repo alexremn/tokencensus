@@ -56,10 +56,7 @@ func (c *yamlCursor) next() {
 	r, size := utf8.DecodeRuneInString(c.text)
 	c.column++
 	c.spaced = r == ' ' || r == '\t'
-	if strings.HasPrefix(c.text, "\r\n") {
-		size = 2
-	}
-	if strings.ContainsRune("\r\n\u0085\u2028\u2029", r) {
+	if strings.ContainsRune("\n\u0085\u2028\u2029", r) {
 		c.line, c.column, c.spaced = c.line+1, 1, true
 	}
 	c.text = c.text[size:]
@@ -73,7 +70,7 @@ func (c *yamlCursor) skip(n int) {
 }
 
 func (c *yamlCursor) restOfLine() string {
-	if end := strings.IndexAny(c.text, "\r\n"); end >= 0 {
+	if end := strings.IndexByte(c.text, '\n'); end >= 0 {
 		return c.text[:end]
 	}
 	return c.text
@@ -92,9 +89,9 @@ func (c *yamlCursor) skipQuoted(quote byte) {
 }
 
 // skipBlock moves past the lines of a block scalar, which end before a line that
-// is indented less than the first.
-// ponytail: after an indentation indicator ("|2") later lines can be indented
-// less; a token after " #" in those is then reported twice.
+// is indented less than the first. Known limit: after an indentation indicator
+// ("|2") later lines can be indented less, and a token after " #" in those is
+// then reported twice.
 func (c *yamlCursor) skipBlock() {
 	for indent := -1; c.text != ""; {
 		line := c.restOfLine()

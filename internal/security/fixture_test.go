@@ -29,12 +29,15 @@ const (
 	window = 8
 )
 
-// shapes has one line per row of the pattern table: the rule, the safe prefix,
-// what stands between the prefix and the generated body, and the body.
-var shapes = []struct {
+type shape struct {
 	rule, prefix, lead, alphabet string
 	length                       int
-}{
+}
+
+// shapes has a line for every form of every row of the pattern table: the rule,
+// the safe prefix, what stands between the prefix and the generated body, and
+// the body.
+var shapes = []shape{
 	{"anthropic-admin-key", "sk-ant-admin01-", "", urlSafe, 95},
 	{"anthropic-api-key", "sk-ant-api03-", "", urlSafe, 95},
 	{"anthropic-oauth-access", "sk-ant-oat01-", "", urlSafe, 95},
@@ -44,15 +47,17 @@ var shapes = []struct {
 	{"openai-admin-key", "sk-admin-", "", urlSafe, 120},
 	{"openai-api-key", "sk-proj-", "", urlSafe, 120},
 	{"openai-service-account-key", "sk-svcacct-", "", urlSafe, 120},
-	{"openai-api-key-legacy", "sk-", "", alnum, 20}, // the rest is added by token
+	{"openai-api-key-legacy", "sk-", "", alnum, 20}, // the rest is added by tokenOf
 	{"openrouter-api-key", "sk-or-v1-", "", alnum, 64},
 	{"github-pat-classic", "ghp_", "", alnum, 36},
 	{"github-pat-fine-grained", "github_pat_", "", alnum + "_", 82},
 	{"github-oauth-token", "gho_", "", alnum, 36},
 	{"github-app-user-token", "ghu_", "", alnum, 36},
 	{"github-app-installation-token", "ghs_", "", alnum, 36},
+	{"github-app-installation-token", "ghs_", "1234567_eyJ" + "hbGciOiJSUzI1NiJ9.eyJ" + "pc3MiOi", urlSafe, 200}, // the signature is added by tokenOf
 	{"github-refresh-token", "ghr_", "", alnum, 76},
 	{"gitlab-runner-token", "glrt-", "", urlSafe, 20},
+	{"gitlab-runner-token", "glrtr-", "", urlSafe, 20},
 	{"gitlab-runner-registration-token", "GR1348941", "", urlSafe, 20},
 	{"gitlab-ci-job-token", "glcbt-", "", urlSafe, 24},
 	{"gitlab-deploy-token", "gldt-", "", urlSafe, 20},
@@ -68,6 +73,7 @@ var shapes = []struct {
 	{"pypi-token", "pypi-", "AgEIcHlw" + "aS5vcmc", urlSafe, 120},
 	{"slack-token", "xox", "b-", alnum, 40},
 	{"stripe-live-key", "sk_live_", "", alnum, 24},
+	{"stripe-live-key", "rk_live_", "", alnum, 24},
 	{"private-key", "-----BEGIN", "", base64Al, 512}, // the PEM lines are added by privateKey
 	{"jwt", "eyJ", "", urlSafe, 0},                   // built by jwt
 }
@@ -132,21 +138,27 @@ func (f *fixture) plant(name, secret string) string {
 	return secret
 }
 
-// token plants a token of one row of the pattern table.
+// token plants a token of the first shape of a rule.
 func (f *fixture) token(rule string) string {
 	for _, s := range shapes {
-		if s.rule != rule {
-			continue
+		if s.rule == rule {
+			return f.tokenOf(s)
 		}
-		secret := s.lead + f.body(s.alphabet, s.length)
-		if rule == "openai-api-key-legacy" {
-			secret += "T3Blbk" + "FJ" + f.body(s.alphabet, s.length)
-		}
-		token := s.prefix + f.plant(rule, secret)
-		f.values = append(f.values, token)
-		return token
 	}
 	panic("no such rule")
+}
+
+func (f *fixture) tokenOf(s shape) string {
+	secret := s.lead + f.body(s.alphabet, s.length)
+	switch {
+	case s.rule == "openai-api-key-legacy":
+		secret += "T3Blbk" + "FJ" + f.body(s.alphabet, s.length)
+	case strings.Contains(s.lead, "_eyJ"):
+		secret += "." + f.body(s.alphabet, 86)
+	}
+	token := s.prefix + f.plant(s.rule, secret)
+	f.values = append(f.values, token)
+	return token
 }
 
 // shapeless plants a secret that no pattern recognises.
@@ -235,7 +247,7 @@ func (f *fixture) homeSecrets() {
 			value = f.jwt()
 			secret = value
 		default:
-			value = f.token(s.rule)
+			value = f.tokenOf(s)
 			secret = value
 		}
 		env += key + `="` + value + "\"\n"

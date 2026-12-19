@@ -58,6 +58,9 @@ func jwt(claims string) string {
 const (
 	pemHeader = "-----BEGIN " + "PRIVATE KEY-----"
 	pemFooter = "-----END " + "PRIVATE KEY-----"
+
+	certHeader = "-----BEGIN " + "CERTIFICATE-----"
+	certFooter = "-----END " + "CERTIFICATE-----"
 )
 
 // pemKey returns a private key of several lines, separated by eol.

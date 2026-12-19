@@ -5,6 +5,7 @@ package discover
 import (
 	"strings"
 
+	"github.com/alexremn/tokencensus/internal/classify"
 	"github.com/alexremn/tokencensus/internal/finding"
 )
 
@@ -33,6 +34,7 @@ type seenWords struct {
 // eachWord calls visit for the parts of a line that can hold a token, and for
 // each start of a PEM block, whose header has spaces.
 func eachWord(line string, visit func(word string)) {
+	line = lineBreaks.Replace(line)
 	start := 0
 	for i := 0; i <= len(line); i++ {
 		if i < len(line) && isWordByte(line[i]) {
@@ -104,6 +106,7 @@ func (f *file) sweep() {
 			pemLine = s.line
 			line := lines[s.line-1]
 			text, _, _ = readPEM(line[strings.LastIndex(line, pemBegin):], lines[s.line:])
+			text = f.cutTokens(text, h, func(int, classify.Token) {}) // they are words of their own
 		}
 		if t, ok := f.inspector.Inspect(text, h); ok {
 			f.add(finding.KindCredential, &place{name: "(other text)"}, s.line, t)

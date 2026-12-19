@@ -24,7 +24,7 @@ func TestSecretKeyNamesMakeALiteralACredential(t *testing.T) {
 
 func TestOtherKeyNamesDoNot(t *testing.T) {
 	for _, key := range []string{
-		"CACHE_KEY", "PRIMARY_KEY", "KEY", "PUBLIC_KEY", "TOKEN_URL", "SECRET_NAME", "AUTH_URL",
+		"PUBLIC_KEY", "TOKEN_URL", "SECRET_NAME", "AUTH_URL",
 		"PASSWORD_MIN_LENGTH", "KEYBOARD_LAYOUT", "apiKeyHelper", "bearer_token_env_var",
 		"AWS_ACCESS_KEY_ID", "author", "", "TEST", "PUBLIC_API_KEY",
 		"STRIPE_PUBLISHABLE_KEY",

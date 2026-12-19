@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -35,7 +36,7 @@ func versionOf(stamped, module string) string {
 	if stamped != unstamped || module == "" || module == "(devel)" {
 		return stamped
 	}
-	return module
+	return strings.TrimPrefix(module, "v") // as GoReleaser stamps it
 }
 
 const (

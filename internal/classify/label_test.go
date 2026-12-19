@@ -72,6 +72,29 @@ func TestJWTsGluedTogetherAreRedactedWhole(t *testing.T) {
 	}
 }
 
+func TestAStatelessInstallationTokenIsRedactedWhole(t *testing.T) {
+	token := statelessToken(152)
+	secret := strings.TrimPrefix(token, "ghs_")
+	firstDot := strings.IndexByte(token, '.')
+	for name, text := range map[string]string{
+		"in a path":              "x/" + token + "/y",
+		"glued to an underscore": "x/old_" + token + "_old/y",
+		"two tokens":             "x/" + token + token + "/y",
+		"without its signature":  "x/" + token[:strings.LastIndexByte(token, '.')] + "/y",
+		"cut in its payload":     "x/" + token[:firstDot+20] + "/y",
+		"cut in its header":      "x/" + token[:firstDot-5] + "/y",
+	} {
+		for fn, got := range map[string]string{"Clean": classify.Clean(text), "Label": classify.Label(text)} {
+			if leaks(got, secret) {
+				t.Errorf("%s, %s: a part of the token is left", name, fn)
+			}
+			if !strings.HasPrefix(got, "x/") || !strings.HasSuffix(got, "ghs_[redacted]/y") {
+				t.Errorf("%s, %s: the redaction mark or the text around it is gone", name, fn)
+			}
+		}
+	}
+}
+
 func TestUserInformationOfAURLIsRedacted(t *testing.T) {
 	for in, want := range map[string]string{
 		"//deploy:Summer2026pw@host/:_authToken":          "//[redacted]@host/:_authToken",

@@ -4,6 +4,7 @@ package action_test
 
 import (
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +14,12 @@ import (
 
 // manifest holds the parts of a composite action.yml that the tests assert on.
 type manifest struct {
+	Name        string `yaml:"name"`
+	Description string `yaml:"description"`
+	Branding    struct {
+		Icon  string `yaml:"icon"`
+		Color string `yaml:"color"`
+	} `yaml:"branding"`
 	Inputs map[string]struct {
 		Description string  `yaml:"description"`
 		Default     *string `yaml:"default"`
@@ -32,7 +39,7 @@ type manifest struct {
 	} `yaml:"runs"`
 }
 
-// inputs is the contract of design section 11: name, default, variable.
+// inputs is the contract of the Action: name, default, variable.
 var inputs = []struct{ name, def, env string }{
 	{"path", ".", "TC_PATH"},
 	{"ci", "true", "TC_CI"},
@@ -48,7 +55,7 @@ var inputs = []struct{ name, def, env string }{
 
 func loadManifest(t *testing.T) manifest {
 	t.Helper()
-	raw, err := os.ReadFile("action.yml")
+	raw, err := os.ReadFile("../action.yml")
 	if err != nil {
 		t.Fatalf("read action.yml: %v", err)
 	}
@@ -57,6 +64,33 @@ func loadManifest(t *testing.T) manifest {
 		t.Fatalf("parse action.yml: %v", err)
 	}
 	return m
+}
+
+func TestManifestMeetsTheRulesOfTheMarketplace(t *testing.T) {
+	m := loadManifest(t)
+
+	if m.Name == "" || m.Branding.Icon == "" || m.Branding.Color == "" {
+		t.Errorf("name %q, icon %q, color %q: all three are needed", m.Name, m.Branding.Icon, m.Branding.Color)
+	}
+	if n := len(m.Description); n == 0 || n >= 125 {
+		t.Errorf("the description has %d characters, want 1 to 124", n)
+	}
+	if found, err := filepath.Glob("action.y*ml"); err != nil || len(found) != 0 {
+		t.Errorf("%v next to the one in the root, err = %v", found, err)
+	}
+}
+
+func TestManifestRunsTheScriptOfTheAction(t *testing.T) {
+	const dir = "$GITHUB_ACTION_PATH/"
+	run := loadManifest(t).Runs.Steps[0].Run
+
+	path, ok := strings.CutPrefix(strings.Trim(strings.TrimPrefix(run, "bash "), `"`), dir)
+	if !ok {
+		t.Fatalf("run = %q, want a script below %s", run, dir)
+	}
+	if _, err := os.Stat(filepath.Join("..", path)); err != nil {
+		t.Errorf("run names a script that does not exist: %v", err)
+	}
 }
 
 func TestManifestDeclaresEveryInputWithItsDefaultAndDescription(t *testing.T) {
@@ -100,6 +134,9 @@ func TestManifestPassesEveryInputThroughEnvAndNeverIntoAScript(t *testing.T) {
 		if got, want := step.Env[in.env], "${{ inputs."+in.name+" }}"; got != want {
 			t.Errorf("env %s = %q, want %q", in.env, got, want)
 		}
+	}
+	if got, want := step.Env["TC_ACTION_REF"], "${{ github.action_ref }}"; got != want {
+		t.Errorf("env TC_ACTION_REF = %q, want %q", got, want)
 	}
 }
 

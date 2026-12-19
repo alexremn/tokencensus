@@ -111,11 +111,13 @@ func (s sandbox) run(t *testing.T, overrides map[string]string) result {
 	}
 	env := map[string]string{
 		"PATH":                os.Getenv("PATH"),
-		"GITHUB_ACTION_PATH":  filepath.Dir(script),
+		"GITHUB_ACTION_PATH":  filepath.Dir(filepath.Dir(script)),
 		"GITHUB_STEP_SUMMARY": s.summary,
 		"GITHUB_OUTPUT":       s.output,
 		"GITHUB_WORKSPACE":    s.work,
 		"RUNNER_TEMP":         s.temp,
+		"RUNNER_OS":           "Linux",
+		"TC_ACTION_REF":       "",
 		"STUB_CALLS":          s.calls,
 		"STUB_GO_CALLS":       s.goCalls,
 		"STUB_BINARY":         s.binary,
@@ -593,30 +595,50 @@ func TestNoReportIsLeftBehindExceptTheSarifFile(t *testing.T) {
 	}
 }
 
-func TestWithoutABinaryTheActionBuildsItsOwnSource(t *testing.T) {
-	s := newSandbox(t)
+func TestWithoutABinaryTheActionBuildsItsOwnSourceAndStampsItsVersion(t *testing.T) {
 	bin := t.TempDir()
 	writeFile(t, filepath.Join(bin, "go"), stubGo, 0o755)
-	actionDir, err := filepath.Abs(".")
+	root, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)
 	}
+	for ref, version := range map[string]string{
+		"v0.1.0": "0.1.0", // as GoReleaser stamps it
+		"69aca60e1f0d4c1b8a7e2f3d5c6b7a8990112233": "69aca60e1f0d4c1b8a7e2f3d5c6b7a8990112233",
+		"fix/a-branch":            "fix/a-branch",
+		"version-2":               "version-2",
+		"":                        "dev", // a local action has no ref
+		"v1 -X main.version=evil": "dev",
+		"a'b":                     "dev",
+	} {
+		s := newSandbox(t)
 
-	got := s.run(t, map[string]string{
-		"TC_BINARY":   "",
-		"PATH":        bin + ":" + os.Getenv("PATH"),
-		"GOTOOLCHAIN": "local",
-	})
+		got := s.run(t, map[string]string{
+			"TC_BINARY":     "",
+			"TC_ACTION_REF": ref,
+			"PATH":          bin + ":" + os.Getenv("PATH"),
+			"GOTOOLCHAIN":   "local",
+		})
 
-	want := strings.Join([]string{
-		"GOTOOLCHAIN=auto", "build", "-C", actionDir + "/..", "-trimpath",
-		"-o", filepath.Join(s.temp, "tokencensus"), "./cmd/tokencensus", "",
-	}, "\x1f")
-	if calls := readOptional(t, s.goCalls); calls != want {
-		t.Errorf("go was called with %q, want %q", calls, want)
+		want := strings.Join([]string{
+			"GOTOOLCHAIN=auto", "build", "-C", root, "-trimpath", "-ldflags", "-X main.version=" + version,
+			"-o", filepath.Join(s.temp, "tokencensus"), "./cmd/tokencensus", "",
+		}, "\x1f")
+		if calls := readOptional(t, s.goCalls); calls != want {
+			t.Errorf("ref %q: go was called with %q, want %q", ref, calls, want)
+		}
+		if got.code != 0 || len(got.calls) != 3 {
+			t.Errorf("ref %q: exit code = %d with %d calls, want 0 with 3; log:\n%s", ref, got.code, len(got.calls), got.log)
+		}
 	}
-	if got.code != 0 || len(got.calls) != 3 {
-		t.Errorf("exit code = %d with %d calls, want 0 with 3; log:\n%s", got.code, len(got.calls), got.log)
+}
+
+func TestOnAWindowsRunnerTheActionSaysThatItDoesNotRunThere(t *testing.T) {
+	got := newSandbox(t).run(t, map[string]string{"RUNNER_OS": "Windows"})
+
+	const want = "tokencensus action: this Action runs on Linux and macOS runners, not on Windows\n"
+	if got.code != 1 || got.log != want || len(got.calls) != 0 {
+		t.Errorf("exit code = %d with %d calls, want 1 with 0; log:\n%s", got.code, len(got.calls), got.log)
 	}
 }
 

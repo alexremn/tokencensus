@@ -100,6 +100,24 @@ func (in *Inspector) Inspect(value string, h Hint) (Token, bool) {
 	return Token{}, false
 }
 
+// CutTokens returns text without its tokens of a known shape, except private
+// keys, and calls found for each of them.
+func (in *Inspector) CutTokens(text string, h Hint, found func(Token)) string {
+	keyWords := words(h.Key)
+	for _, row := range patterns {
+		if row.rule == rulePrivateKey || !strings.Contains(text, row.marker) {
+			continue
+		}
+		text = row.re.ReplaceAllStringFunc(text, func(match string) string {
+			if !isPlaceholderMatch(row, match) && !isPublicByDesign(row, match, keyWords) {
+				found(in.fromPattern(row, match, h))
+			}
+			return " "
+		})
+	}
+	return text
+}
+
 // fromPattern describes a credential with a known shape.
 func (in *Inspector) fromPattern(p pattern, secret string, h Hint) Token {
 	t := Token{
@@ -135,6 +153,8 @@ func (in *Inspector) fromHint(secret string, h Hint) Token {
 			d = Token{Rule: "aws-secret-access-key", Title: "AWS secret access key", Base: 4, Why: "static cloud key"}
 		case isAWSSessionToken(ws):
 			d = Token{Rule: "aws-session-token", Title: "AWS session token", Base: 2, Why: "temporary STS credentials"}
+		case !h.Known && secretWord(ws) == otherKey:
+			d = Token{Rule: "possible-secret", Title: "Possible secret", Base: 1, Why: "random-looking value under a name that only ends in \"key\""}
 		case slices.Contains(ws, "refresh"):
 			d.Base = 3
 		}

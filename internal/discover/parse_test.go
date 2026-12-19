@@ -273,14 +273,15 @@ func TestAHeaderWithoutAnEndDoesNotHideWhatFollows(t *testing.T) {
 }
 
 func TestATokenBehindAHeaderOnTheSameLineIsFound(t *testing.T) {
-	certificate := strings.Replace(pemHeader, "PRIVATE KEY", "CERTIFICATE", 1)
 	for name, files := range map[string]tree{
-		"workflow block":     {".github/workflows/a.yml": "jobs:\n  a:\n    steps:\n      - run: |\n          echo '" + certificate + "' > c; curl -u x:" + githubPAT() + " https://h/\n"},
-		"MCP environment":    {".mcp.json": `{"mcpServers":{"a":{"command":"x","env":{"C":"` + certificate + " " + githubPAT() + `"}}}}`},
-		"quoted value":       {".env": "C=\"" + certificate + " " + githubPAT() + "\"\n"},
-		"bare value":         {".env": "C=" + certificate + " " + githubPAT() + "\n"},
-		"comment":            {".env": "# " + certificate + " " + githubPAT() + "\n"},
-		"npmrc comment":      {".npmrc": "# " + certificate + " " + githubPAT() + "\n"},
+		"workflow block":     {".github/workflows/a.yml": "jobs:\n  a:\n    steps:\n      - run: |\n          echo '" + certHeader + "' > c; curl -u x:" + githubPAT() + " https://h/\n"},
+		"MCP environment":    {".mcp.json": `{"mcpServers":{"a":{"command":"x","env":{"C":"` + certHeader + " " + githubPAT() + `"}}}}`},
+		"JSON escape":        {".mcp.json": `{"mcpServers":{"a":{"command":"x","env":{"C":"` + certHeader + `\t` + githubPAT() + `"}}}}`},
+		"YAML escape":        {".gitlab-ci.yml": "a:\n  script: \"" + certHeader + `\t` + githubPAT() + "\"\n"},
+		"quoted value":       {".env": "C=\"" + certHeader + " " + githubPAT() + "\"\n"},
+		"bare value":         {".env": "C=" + certHeader + " " + githubPAT() + "\n"},
+		"comment":            {".env": "# " + certHeader + " " + githubPAT() + "\n"},
+		"npmrc comment":      {".npmrc": "# " + certHeader + " " + githubPAT() + "\n"},
 		"private key header": {".env": "C=\"" + pemHeader + " " + githubPAT() + "\"\n"},
 	} {
 		found := slices.ContainsFunc(scanRepo(t, files).Findings, func(f finding.Finding) bool { return f.Rule == "github-pat-classic" })
@@ -290,9 +291,133 @@ func TestATokenBehindAHeaderOnTheSameLineIsFound(t *testing.T) {
 	}
 }
 
+func TestATokenBehindAHeaderHasThePlaceOfItsValue(t *testing.T) {
+	assertFindings(t, scanRepo(t, tree{".env": "C=\"" + certHeader + " " + githubPAT() + "\"\n"}),
+		".env:1 C | github-pat-classic | dotenv local | pat github")
+}
+
+func TestEveryTokenOnTheLineOfAHeaderIsReported(t *testing.T) {
+	for name, tc := range map[string]struct {
+		path, before, after, key string
+		more                     []string
+	}{
+		"quoted":             {".env", "C=\"" + certHeader + " ", "\"", "C", nil},
+		"before the header":  {".env", "C=\"", " " + certHeader + "\"", "C", nil},
+		"comment":            {".env", "# " + certHeader + " ", "", "(comment)", nil},
+		"bare":               {".env", "C=" + certHeader + " ", "", "(other text)", nil},
+		"glued":              {".env", "C=\"" + certHeader, certHeader + "\"", "C", nil},
+		"private key header": {".env", "C=\"" + pemHeader + " ", "\"", "C", []string{"private-key"}},
+		"MCP server":         {".mcp.json", `{"mcpServers":{"a":{"env":{"C":"` + certHeader + " ", `"}}}}`, "mcpServers.a.env.C", nil},
+		"escape":             {".mcp.json", `{"mcpServers":{"a":{"env":{"C":"` + certHeader + `\t`, `"}}}}`, "mcpServers.a.env.C", nil},
+	} {
+		text := tc.before + githubPAT() + " " + awsKeyID() + " " + anthropicKey() + tc.after + "\n"
+		var got []string
+		for _, f := range scanRepo(t, tree{tc.path: text}).Findings {
+			if f.Key != tc.key {
+				t.Errorf("%s: %s has the key %s, want %s", name, f.Rule, f.Key, tc.key)
+			}
+			got = append(got, f.Rule)
+		}
+		slices.Sort(got)
+		want := append([]string{"anthropic-api-key", "aws-access-key-id", "github-pat-classic"}, tc.more...)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", name, got, want)
+		}
+	}
+}
+
+func TestATokenInTheBlockOfAPrivateKeyDoesNotHideTheKey(t *testing.T) {
+	key := pemKey("\n")
+	oneLine := strings.ReplaceAll(key, "\n", `\n`) // as in a dotenv value
+	alone := scanRepo(t, tree{".env": "C=\"" + key + "\"\n"}).Findings[0].Fingerprint
+	for name, value := range map[string]string{
+		"before the header":           githubPAT() + " " + key,
+		"in the body":                 strings.Replace(key, "\n"+pemFooter, "\n"+githubPAT()+"\n"+pemFooter, 1),
+		"after the footer":            key + " " + githubPAT(),
+		"one line, before the header": githubPAT() + `\n` + oneLine,
+		"one line, in the body":       strings.Replace(oneLine, `\n`+pemFooter, `\n`+githubPAT()+`\n`+pemFooter, 1),
+		"one line, after the footer":  oneLine + `\n` + githubPAT(),
+	} {
+		for form, text := range map[string]string{"quoted": "C=\"" + value + "\"\n", "bare": "C=" + value + "\n", "other text": "x " + value + "\n"} {
+			rules := map[string]int{}
+			for _, f := range scanRepo(t, tree{".env": text}).Findings {
+				rules[f.Rule]++
+				if f.Rule == "private-key" && f.Fingerprint != alone {
+					t.Errorf("%s, %s: the fingerprint is not that of the key", name, form)
+				}
+			}
+			if len(rules) != 2 || rules["private-key"] != 1 || rules["github-pat-classic"] != 1 {
+				t.Errorf("%s, %s: %v, want the key and the token, each once", name, form, rules)
+			}
+		}
+	}
+}
+
+func TestEveryLineBetweenTheLinesOfACertificateIsRead(t *testing.T) {
+	assertFindings(t, scanRepo(t, tree{
+		".env": "C=\"" + certHeader + "\n" + githubPAT() + "\n" + body(base64Al, 64) + "\n" + awsKeyID() + "\n" + certFooter + " " + anthropicKey() + "\"\n",
+	}),
+		".env:2 C | github-pat-classic | dotenv local | pat github",
+		".env:4 C | aws-access-key-id | dotenv local | cloud_key aws",
+		".env:5 C | anthropic-api-key | dotenv local | api_key anthropic")
+}
+
+func TestTokensGluedToEachOtherInABlockAreAllReported(t *testing.T) {
+	assertFindings(t, scanRepo(t, tree{
+		".env": "C=\"" + certHeader + "\n" + githubPAT() + "." + awsKeyID() + "." + anthropicKey() + "\n" + certFooter + "\"\n",
+	}),
+		".env:2 C | anthropic-api-key | dotenv local | api_key anthropic",
+		".env:2 C | aws-access-key-id | dotenv local | cloud_key aws",
+		".env:2 C | github-pat-classic | dotenv local | pat github")
+}
+
+func TestATokenGluedToTheBodyOfAPrivateKeyDoesNotHideTheKey(t *testing.T) {
+	assertFindings(t, scanRepo(t, tree{
+		".env": "C=\"" + pemHeader + "\n" + githubPAT() + "." + body(alnum, 64) + "\n" + pemFooter + "\"\n",
+	}),
+		".env:1 C | private-key | dotenv local | api_key unknown",
+		".env:2 C | github-pat-classic | dotenv local | pat github")
+}
+
+func TestAWorkflowThatWritesAKeyFromASecretHoldsNoKey(t *testing.T) {
+	assertFindings(t, scanRepo(t, tree{".github/workflows/a.yml": "jobs:\n  a:\n    steps:\n      - run: |\n" +
+		"          echo \"" + pemHeader + "\" > \"$RUNNER_TEMP/key.pem\"\n" +
+		"          echo \"${{ secrets.KEY_BODY }}\" | fold -w 64 >> \"$RUNNER_TEMP/key.pem\"\n" +
+		"          echo \"" + pemFooter + "\" >> \"$RUNNER_TEMP/key.pem\"\n"}))
+}
+
 func TestAYAMLAliasIsNotFollowed(t *testing.T) {
 	assertFindings(t, scanHome(t, tree{".continue/config.yaml": "a: &x\n  apiKey: " + shapeless() + "\nb: *x\nc:\n  <<: *x\n"}),
 		"~/.continue/config.yaml:2 a.apiKey | generic-secret | continue ai-cli | api_key unknown")
+}
+
+func TestEveryKindOfLineEndGivesTheSameFindings(t *testing.T) {
+	files := tree{
+		".env":                    "A_TOKEN=" + shapeless() + "\n# " + githubPAT() + "\nB_TOKEN=\"" + shapeless() + "\"\nPRIVATE_KEY=\"" + pemKey("\n") + "\"\n",
+		".npmrc":                  "a=b\n//r/:_authToken=" + shapeless() + "\n",
+		".mcp.json":               "{\"mcpServers\":{\n\"a\":{\"env\":{\n\"A_TOKEN\":\"" + shapeless() + "\"}}}}\n",
+		".github/workflows/a.yml": "on: push\njobs:\n  a:\n    steps:\n      - run: |\n          echo\n          echo " + githubPAT() + " # " + githubPAT() + "\n",
+	}
+	ended := func(eol string) []string {
+		changed := tree{}
+		for path, text := range files {
+			changed[path] = strings.ReplaceAll(text, "\n", eol)
+		}
+		var got []string
+		for _, f := range scanRepo(t, changed).Findings {
+			got = append(got, describe(f)+" "+f.Fingerprint)
+		}
+		return got
+	}
+	want := ended("\n")
+	if len(want) < 7 {
+		t.Fatalf("%d findings, want at least 7", len(want))
+	}
+	for name, eol := range map[string]string{"Windows": "\r\n", "old Mac": "\r"} {
+		if got := ended(eol); !slices.Equal(got, want) {
+			t.Errorf("%s:\n%s\nwant:\n%s", name, strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
+	}
 }
 
 func TestAByteOrderMarkIsIgnored(t *testing.T) {

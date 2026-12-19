@@ -166,8 +166,9 @@ check: FAIL · 10 violations (10 fail-on, 0 max-age, 0 world-readable, 0 not-ins
 | Local | `.env` and `.env.*` in the home directory and anywhere in a repository, `.npmrc` in both, `~/.aws/credentials`, `~/.kube/config`, `~/.pypirc`, `~/.netrc` |
 | CI (`--ci`) | in a repository: `.github/workflows/*.yml` and `*.yaml`, `.gitlab-ci.yml`, and the files of a runner installed at its root; in the home directory: the login files of a runner in `~/actions-runner` (`.runner`, `.credentials`, `.credentials_rsaparams`) and `~/.gitlab-runner/config.toml` |
 
-A credential is recognised by its shape (35 known token formats), as a password or token in a
-URL, or by a key name such as `DB_PASSWORD` or `apiKey` with a literal value. References such as
+A credential is recognised by its shape (35 known kinds of token), as a password or token in a
+URL, or by a key name such as `DB_PASSWORD` or `apiKey` with a literal value. A name that only ends in
+`KEY`, such as `MISTRAL_KEY`, is a possible secret when its value looks randomly generated. References such as
 `${VAR}`, `${{ secrets.X }}`, `op://...` or `encrypted:...` are not findings. A known token is found
 anywhere in a file that is read: in a comment its key is `(comment)`, and in a place where no
 credential belongs, such as the line `GITHUB_TOKEN: ghp_...` of an `.env` file, it is `(other text)`.
@@ -200,7 +201,7 @@ Every score is a sum, and every report shows its terms.
 | 4 | AWS secret access key, classic GitHub token, npm, PyPI, Stripe live and organisation admin keys, GitLab access token, private key, static Kubernetes credential, runner token |
 | 3 | static API key of an AI provider, OAuth and refresh token, login stored by an AI tool, `.netrc` password, `write-all` |
 | 2 | fine-grained GitHub token, secret of unknown type, password in a URL, AWS access key id, session token of AWS |
-| 1 | token that is valid for one job or one hour, id of a temporary AWS key, login in the OS keychain |
+| 1 | token that is valid for one job or one hour, id of a temporary AWS key, login in the OS keychain, possible secret |
 
 | Condition, for credentials | Points |
 | --- | --- |
@@ -212,8 +213,10 @@ Every score is a sum, and every report shows its terms.
 | no known expiry, and 180 days or older | +2 |
 | file is tracked by git | +2 |
 | the same value is in two or more files of the home directory, or of the repositories | +1 |
+| possible secret: only a name that ends in `KEY` and a random-looking value speak for it | no more than 3 in total |
 
-5 or more points are CRITICAL, 4 HIGH, 2 and 3 MEDIUM, 1 LOW. Age does not count for GitLab job tokens, AWS
+5 or more points are CRITICAL, 4 HIGH, 2 and 3 MEDIUM, 1 LOW. So a possible secret, rule `possible-secret`, never
+fails `check` with the default `--fail-on high`. Age does not count for GitLab job tokens, AWS
 session tokens and the secret keys of temporary AWS credentials: they end on their own, at a time that
 the file does not tell. A value that is in the home directory and in a repository gets no point for that,
 so that a checkout cannot be used to test what your home directory holds; `triage` still puts both in one step.
@@ -221,16 +224,20 @@ so that a checkout cannot be used to test what your home directory holds; `triag
 ## GitHub Action
 
 The Action scans a checkout, writes a SARIF file and a step summary, and fails the job on a policy
-violation. It builds tokencensus from its own source, so it needs Go on the runner.
+violation. It runs on Linux and macOS runners, not on Windows. It builds tokencensus from its own
+source, so it needs Go on the runner.
 [examples/workflow.yml](examples/workflow.yml) is a complete workflow.
 
 ```yaml
 - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
   with: {go-version: stable, cache: false}
-- uses: alexremn/tokencensus/action@v0.1.0 # or the full SHA of the commit you reviewed
+- uses: alexremn/tokencensus@VERSION # a release after v0.1.0, or the full SHA of the commit you reviewed
   with:
     fail-on: high
 ```
+
+In v0.1.0 the Action is at another path: `alexremn/tokencensus/action@v0.1.0`. Dependabot does not change
+a path, so a workflow that has the old one needs an edit by hand.
 
 | Input | Default | Meaning |
 | --- | --- | --- |
@@ -291,8 +298,13 @@ is refused.
 **Reported, but harmless.** Test values in a committed file, such as `JWT_SECRET=test-secret` in
 `.env.test`, look like weak real secrets: they score HIGH and fail `check`. There is no ignore list.
 Write a value that contains `example`, end the file name in `.example`, or refer to a variable.
-Placeholders with digits or mixed case (`changeme123`) are reported too. A file's mode is its own: a
-`0644` file in a `0700` directory counts as readable by everyone.
+Placeholders with digits or mixed case (`changeme123`) and settings (`SHOW_PASSWORD=disabled`) are reported
+too. A file's mode is its own: a `0644` file in a `0700` directory counts as readable by everyone.
+
+A random-looking value under a name that only ends in `KEY` can be harmless as well, and is then a possible secret
+of MEDIUM at most: a cache key, digest or commit SHA (`CACHE_KEY=v1-deps-<md5>`), a key that every browser gets
+(reCAPTCHA, Pusher, Algolia search, Segment, Amplitude), the id of a document (Figma, Google Sheets) or of an
+access key, a PGP fingerprint, the public key of a WireGuard peer.
 
 **Secrets of unknown shape that are missed**
 
@@ -302,6 +314,13 @@ Placeholders with digits or mixed case (`changeme123`) are reported too. A file'
 - A value under a key name, unless it has 8 to 4096 characters, no spaces and not only digits. In
   `~/.netrc`, `~/.aws/credentials` and `~/.kube/config` this does not apply. A value with fewer than five
   different characters is missed everywhere.
+- Under a name that only ends in `KEY`, such as `MISTRAL_KEY`: a value with fewer than 20 letters and digits,
+  or one that looks like words, such as a passphrase or a key made of letters only. One in fifty random keys
+  can look like that too. Nor is a UUID reported, though some services issue them as keys, a path, or a
+  value that starts with `sha256:`, `AAAA` (SSH host key), `age1`, `pk.eyJ` (Mapbox), `pk_test_` or
+  `pk_live_`. No value is reported when the name has the word `ANON`, `SITE`, `SENTRY`, `POSTHOG`, `KMS`,
+  `IDEMPOTENCY`, `PUBLIC` or `PUBLISHABLE`, or the value has one of the last two. `API_KEY`, `SECRET_KEY`,
+  `ENCRYPTION_KEY` and the keys of vendors that tokencensus knows do not need a random value.
 - A value that repeats its key name (`SIGNING_KEY=signing-key`), unless it has a word like `secret`,
   `password` or `token`, and a URL password that equals the user name on a loopback address or a host without a
   dot, also when that is a production host (`postgres:postgres@prod-db`).
@@ -328,7 +347,7 @@ Placeholders with digits or mixed case (`changeme123`) are reported too. A file'
 **Reading a report**
 
 - One credential is reported per line of a value and per comment, the one that can do most. Scan again
-  after you removed it.
+  after you removed it. Where there is a PEM header, the key and every token of a known shape are reported.
 - The secret key next to a session token is known to be temporary in `~/.aws/credentials` only. In an
   `.env` file it scores like a permanent one.
 - A secret used as a key, server or file name is redacted when it has a known shape. Without one, it is
@@ -349,10 +368,12 @@ make test-hostile   # 8 MiB files made to be slow; 1 to 2 minutes
 make vuln           # govulncheck
 make build          # writes bin/tokencensus for this machine
 make examples       # rewrite examples/outputs after a change of the output
+make licenses       # rewrite THIRD_PARTY_LICENSES after a change of the dependencies
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
 
 ## License
 
-[Apache-2.0](LICENSE)
+[Apache-2.0](LICENSE). The libraries in the binary have their own:
+[THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).

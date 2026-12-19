@@ -177,6 +177,31 @@ func TestModifiersAddUpAndTheirReasonsKeepTheOrderOfTheTable(t *testing.T) {
 	}
 }
 
+func TestAPossibleSecretIsNeverMoreThanMedium(t *testing.T) {
+	guess := func(changes ...func(*finding.Finding)) finding.Finding {
+		return credential(append([]func(*finding.Finding){rule("possible-secret"), base(1)}, changes...)...)
+	}
+	for name, tc := range map[string]struct {
+		fs   []finding.Finding
+		want int
+	}{
+		"alone":                          {[]finding.Finding{guess()}, 1},
+		"tracked":                        {[]finding.Finding{guess(inRepo, tracked)}, 3},
+		"tracked, in two files":          {[]finding.Finding{guess(inRepo, tracked), guess(inRepo, tracked, path("b/.env"))}, 3},
+		"tracked and old":                {[]finding.Finding{guess(inRepo, tracked, modifiedAgo(412*day))}, 3},
+		"readable and old, in two files": {[]finding.Finding{guess(mode(0o644), modifiedAgo(412*day)), guess(path("~/b/.env"))}, 3},
+	} {
+		got := score.Apply(tc.fs, now)[0]
+		if got.Points != tc.want || got.Points > 1 && got.Severity != finding.Medium {
+			t.Errorf("%s: %d points, %s; want %d", name, got.Points, got.Severity, tc.want)
+		}
+	}
+	old := scoreOne(guess(inRepo, tracked, modifiedAgo(412*day)))
+	if last := old.Reasons[len(old.Reasons)-1]; last != "only a key name and a random-looking value speak for a secret: no more than MEDIUM (-2)" {
+		t.Errorf("the last reason is %q", last)
+	}
+}
+
 func TestPointsNeverGoBelowOne(t *testing.T) {
 	if got := scoreOne(credential(base(1), expiresIn(time.Hour))); got.Points != 1 || got.Severity != finding.Low {
 		t.Errorf("base 1 expiring within the hour: %d points, %s; want 1, LOW", got.Points, got.Severity)

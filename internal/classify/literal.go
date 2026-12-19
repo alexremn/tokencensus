@@ -10,9 +10,10 @@ import (
 )
 
 const (
-	minLiteral  = 8
-	maxLiteral  = 4096
-	minDistinct = 5
+	minLiteral   = 8
+	maxLiteral   = 4096
+	minDistinct  = 5
+	minGenerated = 20 // letters and digits of a value that isGenerated accepts
 )
 
 var (
@@ -100,6 +101,59 @@ func isLiteral(v string) bool {
 		!allDigits.MatchString(v) && !pathLike.MatchString(v)
 }
 
+var (
+	// noSecret matches random-looking values that identify something or that
+	// everybody may know: a UUID, a digest, the public half of an SSH host key
+	// or an age key, and the keys that Mapbox, Stripe and Clerk put in every
+	// browser. "pk_" alone is no such sign: ClickUp's personal tokens and
+	// Klaviyo's private keys start with it.
+	noSecret = regexp.MustCompile(`^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$|^(?i:sha[0-9]+:)` +
+		`|^AAAA[A-Za-z0-9+/]+=*$|^age1[a-z0-9]+$|^pk\.eyJ|^pk_(test|live)_`)
+	slashed = regexp.MustCompile(`^/?[A-Za-z0-9._=-]+(/[A-Za-z0-9._=-]+)+$`)
+)
+
+// isIdentifier reports whether v, however random, is no secret by its shape.
+func isIdentifier(v string) bool {
+	// Base64 has a "/" too, but no ".", "_" or "-" with it, and letters of both cases.
+	isPath := slashed.MatchString(v) && (strings.ContainsAny(v, "._-") || v == strings.ToLower(v))
+	return isPath || noSecret.MatchString(v) ||
+		slices.ContainsFunc(words(v), isPublicWord) // sb_publishable_...
+}
+
+// isGenerated reports whether v looks like the output of a random generator and
+// not like words, a version, a date or a path. In random text the kind of
+// character (lower case, upper case, digit) changes often, in words rarely: it
+// asks for one change in six characters, two of them next to a digit.
+func isGenerated(v string) bool {
+	var length, changes, atDigit int
+	var last byte // 0 after a separator
+	for i := range len(v) {
+		kind := byte(0)
+		switch c := v[i]; {
+		case 'a' <= c && c <= 'z':
+			kind = 'a'
+		case 'A' <= c && c <= 'Z':
+			kind = 'A'
+		case '0' <= c && c <= '9':
+			kind = '0'
+		}
+		if kind != 0 {
+			length++
+		}
+		if kind != 0 && last != 0 && kind != last {
+			if kind == '0' || last == '0' {
+				atDigit++
+			}
+			if last != 'A' || kind != 'a' { // a capitalised word
+				changes++
+			}
+		}
+		last = kind
+	}
+	return length >= minGenerated && atDigit >= 2 && changes*6 >= length
+}
+
+// distinctBytes counts the different bytes of s.
 func distinctBytes(s string) int {
 	var seen [256]bool
 	n := 0

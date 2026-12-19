@@ -36,7 +36,7 @@ jobs:
           persist-credentials: false
       - run: make build
       - id: census
-        uses: ./action
+        uses: ./
         with:
           binary: bin/tokencensus
           path: .

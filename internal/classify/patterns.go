@@ -15,6 +15,7 @@ const (
 	ruleGoogleAPIKey   = "google-api-key"
 	rulePrivateKey     = "private-key"
 	ruleJWT            = "jwt"
+	ruleInstallation   = "github-app-installation-token"
 )
 
 // pattern describes one token shape. All strings are constants: nothing shown
@@ -30,12 +31,15 @@ type pattern struct {
 	why                   string
 }
 
-// row builds a pattern; its arguments are in the column order of the design's table.
+// row builds a pattern; its arguments are in the column order of the table.
 func row(rule, title, provider string, class finding.Class, prefix, expr string, base int, why string) pattern {
 	// Redaction ignores word boundaries: in "-tghp_..." or "old_ghp_..." the
 	// token is glued to other text and must still go, and so must what follows
 	// it up to a separator: it can be the rest of a second token.
 	redact := strings.ReplaceAll(expr, `\b`, "") + `[A-Za-z0-9_-]*`
+	if rule == ruleInstallation {
+		redact = `ghs_([A-Za-z0-9]{36,}|[A-Za-z0-9.]+_eyJ)[A-Za-z0-9._-]*` // also one that is cut
+	}
 	if rule == ruleJWT {
 		redact += `(\.[A-Za-z0-9_-]+)*` // its parts are joined by dots
 	}
@@ -85,12 +89,15 @@ var patterns = []pattern{
 		`\bgho_[A-Za-z0-9]{36,}`, 3, "OAuth app token: does not expire on a schedule"),
 	row("github-app-user-token", "GitHub App user access token", "github", finding.ClassOAuthToken, "ghu_",
 		`\bghu_[A-Za-z0-9]{36,}`, 2, "GitHub App user token: eight hours unless the app turned expiry off"),
-	row("github-app-installation-token", "GitHub App installation token", "github", finding.ClassOAuthToken, "ghs_",
-		`\bghs_[A-Za-z0-9]{36,}`, 1, "installation token: one hour, or the length of its job for a workflow's GITHUB_TOKEN"),
+	// Opaque, or stateless since 2026: ghs_APPID_JWT, with a "." only in its JWT.
+	row(ruleInstallation, "GitHub App installation token", "github", finding.ClassOAuthToken, "ghs_",
+		`\bghs_([A-Za-z0-9]{36,}|[A-Za-z0-9.]+_eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})`, 1, "installation token: one hour, or the length of its job for a workflow's GITHUB_TOKEN"),
 	row("github-refresh-token", "GitHub App refresh token", "github", finding.ClassOAuthToken, "ghr_",
 		`\bghr_[A-Za-z0-9]{36,}`, 3, "refresh token: mints new access tokens"),
 	row("gitlab-runner-token", "GitLab runner authentication token", "gitlab", finding.ClassRunnerToken, "glrt-",
-		`\bglrtr?-[A-Za-z0-9_-]{20,}`, 4, "a runner token receives every job's secrets"),
+		`\bglrt-[A-Za-z0-9_-]{20,}`, 4, "a runner token receives every job's secrets"),
+	row("gitlab-runner-token", "GitLab runner authentication token", "gitlab", finding.ClassRunnerToken, "glrtr-",
+		`\bglrtr-[A-Za-z0-9_-]{20,}`, 4, "a runner token receives every job's secrets"),
 	row("gitlab-runner-registration-token", "GitLab runner registration token", "gitlab", finding.ClassRunnerToken, "GR1348941",
 		`\bGR1348941[A-Za-z0-9_-]{20,}`, 4, "registers new runners"),
 	row("gitlab-ci-job-token", "GitLab CI/CD job token", "gitlab", finding.ClassRunnerToken, "glcbt-",
@@ -120,7 +127,9 @@ var patterns = []pattern{
 	row("slack-token", "Slack token", "slack", finding.ClassAPIKey, "xox",
 		`\bxox[abeoprs]-[0-9A-Za-z-]{20,}`, 3, "workspace token"),
 	row("stripe-live-key", "Stripe live key", "stripe", finding.ClassAPIKey, "sk_live_",
-		`\b[sr]k_live_[A-Za-z0-9]{20,}`, 4, "live payment key"),
+		`\bsk_live_[A-Za-z0-9]{20,}`, 4, "live payment key"),
+	row("stripe-live-key", "Stripe live key", "stripe", finding.ClassAPIKey, "rk_live_",
+		`\brk_live_[A-Za-z0-9]{20,}`, 4, "live payment key"),
 	row(rulePrivateKey, "Private key (PEM)", providerUnknown, finding.ClassAPIKey, "-----BEGIN",
 		`-----BEGIN [A-Z0-9 ]{0,30}PRIVATE KEY-----`, 4, "private key material"),
 	row(ruleJWT, "JSON Web Token", providerUnknown, finding.ClassOAuthToken, "eyJ",
@@ -193,6 +202,30 @@ const minPEMBody = 64
 // a quoted string, indentation and quotes.
 var pemLayout = strings.NewReplacer(`\n`, "", `\r`, "", "\n", "", "\r", "", " ", "", "\t", "", `"`, "", "'", "")
 
+var (
+	upperCase = regexp.MustCompile(`[A-Z]`)
+	lowerCase = regexp.MustCompile(`[a-z]`)
+	variable  = regexp.MustCompile(`\{\{[A-Za-z0-9_.|-]*\}\}|\$\{\w*\}`)
+	keyPiece  = regexp.MustCompile(`[A-Za-z0-9+/=]{16,}`) // a line of a key, or a part of it
+)
+
+// fillsIn reports whether a body without its layout is a template or a script
+// that puts a key in its place: it refers to a variable, and its long pieces are
+// shorter than a key together or are all names and paths, where one character in
+// eight or fewer is upper case. A line of a key has many letters of both cases.
+func fillsIn(body string) bool {
+	if !strings.Contains(body, "$") && !strings.Contains(body, "{{") {
+		return false
+	}
+	total, isRandom := 0, false
+	for _, piece := range keyPiece.FindAllString(variable.ReplaceAllString(body, " "), -1) {
+		total += len(piece)
+		both := min(len(upperCase.FindAllString(piece, -1)), len(lowerCase.FindAllString(piece, -1)))
+		isRandom = isRandom || both*8 > len(piece)
+	}
+	return total < minPEMBody || !isRandom
+}
+
 // findPrivateKey returns the body of the first private key in value that is not
 // a placeholder. The body is empty when the value holds only the header, and the
 // same for one key however the file wraps it. A body ends at the next "-----",
@@ -202,7 +235,7 @@ func findPrivateKey(p pattern, value string) (body string, ok, placeholder bool)
 		body, _, _ := strings.Cut(value[header[1]:], "-----")
 		body = pemLayout.Replace(body)
 		if body == "" || len(body) >= minPEMBody && distinctBytes(body) >= minDistinctInMatch &&
-			!strings.Contains(strings.ToLower(body), "example") {
+			!strings.Contains(strings.ToLower(body), "example") && !fillsIn(body) {
 			return body, true, false
 		}
 		placeholder = true

@@ -4,6 +4,41 @@ What changed in each release.
 
 ## [Unreleased]
 
+### Changed
+
+- **The Action has another path: `alexremn/tokencensus` instead of `alexremn/tokencensus/action`.**
+  Dependabot keeps the old path when it updates the version, which then fails, so change the `uses:`
+  line by hand.
+
+### Added
+
+- A key name that only ends in `KEY`, such as `MISTRAL_KEY` or `SUPABASE_SERVICE_ROLE_KEY`, is a
+  finding, `possible-secret`, when its value looks randomly generated. It is MEDIUM at most, because cache
+  keys and identifiers look the same. So it does not fail a `check` with the default `--fail-on high`, but it
+  can with `--fail-on medium`, `--max-age` or `--fail-world-readable`. A credential of another kind with the same
+  value in another file gets the point for reuse.
+- Names that end in `PW`, `PASSCODE` or `CREDS` are treated like those that end in `PASSWORD` or
+  `CREDENTIALS`. A `check` that passed can fail now because of such a name.
+- The release archives hold the licences of the libraries in the binary, as `THIRD_PARTY_LICENSES`.
+
+### Fixed
+
+- GitHub App installation tokens and the `GITHUB_TOKEN` of Actions are found in their new form,
+  `ghs_APPID_JWT`, and scored like the old one. Before, they were missed in workflows, comments and
+  example files, and scored as a secret of unknown type under a key name.
+- Restricted Stripe keys and the second form of GitLab runner tokens are shown with their own prefix,
+  `rk_live_` and `glrtr-`, not with `sk_live_` and `glrt-`.
+- A token behind a PEM header in the same value is found also after an escape such as `\t`, is reported
+  with its key path, and makes an MCP server that is not pinned a finding. All tokens next to and
+  between the lines of a PEM block are reported, not only one of them, also when the block is on one line
+  with `\n` in it, and none hides a private key. That can fail a `check` that passed.
+- `tokencensus version` prints `0.1.0` after `go install`, as the released builds do, not `v0.1.0`.
+- The Action stamps the version that it builds, so SARIF names the tag or commit and not `dev`.
+- On a Windows runner, which it never supported, the Action says so instead of blaming `sarif-file`.
+- Files whose lines end in a carriage return only are read line by line.
+- A workflow or template that fills a private key in from a secret, and holds none, is no longer
+  reported as one.
+
 ## [0.1.0] - 2026-12-19
 
 First release.

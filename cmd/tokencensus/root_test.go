@@ -57,7 +57,7 @@ func TestVersionPrintsTheVersion(t *testing.T) {
 func TestABuildWithoutAStampReportsTheVersionOfItsModule(t *testing.T) {
 	for name, tc := range map[string]struct{ stamped, module, want string }{
 		"release build":            {"0.1.0", "v0.2.0", "0.1.0"},
-		"go install of a release":  {"dev", "v0.1.0", "v0.1.0"},
+		"go install of a release":  {"dev", "v0.1.0", "0.1.0"},
 		"go build in a checkout":   {"dev", "(devel)", "dev"},
 		"build without build info": {"dev", "", "dev"},
 	} {

@@ -43,6 +43,161 @@ func TestNamesThatOnlyMentionASecretWordAreNotSecrets(t *testing.T) {
 	}
 }
 
+// randomValues are made-up keys of the shapes that services hand out.
+func randomValues(seed uint64) map[string]string {
+	const hex = "0123456789abcdef"
+	return map[string]string{
+		"32 characters": body(seed, alnum, 32),
+		"hex":           body(seed, hex, 32),
+		"base36":        body(seed, lower+digits, 32),
+		"sk-":           "sk-" + body(seed, lower+digits, 32),
+		"dotted":        "SG." + body(seed, urlSafe, 22) + "." + body(seed+1, urlSafe, 43),
+		"with a lead":   "sb_secret_" + body(seed, urlSafe, 22) + "_" + body(seed+1, alnum, 8),
+		"base64":        body(seed, alnum+"+/", 43) + "=",
+	}
+}
+
+func TestARandomValueMakesAnyOtherKeyNameASecret(t *testing.T) {
+	for _, key := range []string{
+		"MISTRAL_KEY", "SUPABASE_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SENDGRID_KEY", "DATADOG_KEY", "DEEPSEEK_KEY",
+		"RESEND_KEY", "MAILGUN_KEY", "COHERE_KEY", "TAVILY_KEY", "PINECONE_KEY", "LANGSMITH_KEY", "HONEYCOMB_KEY",
+		"HEROKU_KEY", "CLOUDFLARE_GLOBAL_KEY", "WEBHOOK_KEY", "COOKIE_KEY", "mistralKey", "MISTRAL_KEY_PROD",
+		"KEY", "key", "COSMOS_PRIMARY_KEY", "SECONDARY_KEY", "PAGERDUTY_ROUTING_KEY", "OBJECT_STORAGE_KEY",
+		"ALGOLIA_SEARCH_KEY", "CACHE_KEY", "SORT_KEY", "PARTITION_KEY", "DEPLOYMENT_FILE_KEY", "S3_HOST_KEY",
+	} {
+		for shape, value := range randomValues(160) {
+			tok, ok := inspect(value, classify.Hint{Key: key})
+			if !ok || tok.Rule != "possible-secret" || tok.Base != 1 || tok.Provider != "unknown" {
+				t.Errorf("%s, %s: reported %v as %q of %q, base %d", key, shape, ok, tok.Rule, tok.Provider, tok.Base)
+			}
+		}
+	}
+}
+
+func TestAPlaceForCredentialsMakesAKeyMoreThanAPossibleSecret(t *testing.T) {
+	tok := mustInspect(t, body(161, alnum, 32), classify.Hint{Key: "key", Known: true})
+	if tok.Rule != "generic-secret" || tok.Base != 2 {
+		t.Errorf("reported as %s, base %d", tok.Rule, tok.Base)
+	}
+}
+
+// uuid returns a made-up identifier.
+func uuid(seed uint64) string {
+	h := body(seed, "0123456789abcdef", 32)
+	return h[:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
+}
+
+func TestAnIdentifierOrAPublicValueUnderAnyOtherKeyNameIsNoSecret(t *testing.T) {
+	const hex, base64 = "0123456789abcdef", alnum + "+/"
+	for shape, value := range map[string]string{
+		"UUID":                       uuid(180),
+		"UUID in capitals":           strings.ToUpper(uuid(181)),
+		"path with a UUID":           "uploads/2026/12/19/" + uuid(182) + ".png",
+		"path with a digest":         "exports/" + body(183, hex, 32),
+		"path with a random name":    "files/v2-" + body(184, alnum, 32),
+		"image digest":               "sha256:" + body(185, hex, 64),
+		"SSH fingerprint":            "SHA256:" + body(186, base64, 43),
+		"SSH host key":               "AAAAC3NzaC1lZDI1NTE5AAAAI" + body(187, base64, 43),
+		"age recipient":              "age1" + body(188, "qpzry9x8gf2tvdw0s3jn54khce6mua7l", 58),
+		"Mapbox public token":        "pk.eyJ" + body(189, alnum, 60) + "." + body(190, alnum, 22),
+		"Clerk publishable key":      "pk_test_" + body(191, alnum, 40),
+		"Stripe publishable key":     "pk_live_" + body(192, alnum, 40),
+		"Supabase's publishable key": "sb_publishable_" + body(171, urlSafe, 22) + "_" + body(172, alnum, 8),
+	} {
+		for _, key := range []string{"MAPBOX_KEY", "VITE_CLERK_KEY", "PRIMARY_KEY", "cacheKey", "KEY"} {
+			if tok, ok := inspect(value, classify.Hint{Key: key}); ok {
+				t.Errorf("%s, %s: reported as %s", key, shape, tok.Rule)
+			}
+		}
+		if _, ok := inspect(value, classify.Hint{Key: "MY_PASSWORD"}); !ok {
+			t.Errorf("%s: not reported under the name of a password", shape)
+		}
+	}
+}
+
+// ClickUp and Klaviyo document "pk_" as the prefix of their personal tokens and
+// private keys, so it does not say that a key is public, as it does at Stripe.
+func TestASecretThatResemblesAPublicValueIsReported(t *testing.T) {
+	for shape, value := range map[string]string{
+		"ClickUp personal token":  "pk_" + body(193, digits, 8) + "_" + body(194, upper+digits, 32),
+		"Klaviyo private key":     "pk_" + body(195, "0123456789abcdef", 34),
+		"Datadog key":             body(196, "0123456789abcdef", 32),
+		"Mapbox secret token":     "sk.eyJ" + body(197, alnum, 60) + "." + body(198, alnum, 22),
+		"fal key":                 uuid(199) + ":" + body(200, "0123456789abcdef", 32),
+		"Firebase server key":     "AAAA" + body(201, urlSafe, 7) + ":APA91b" + body(202, urlSafe, 134),
+		"base64 with slashes":     body(203, alnum, 14) + "/" + body(204, alnum, 14) + "/" + body(205, alnum, 13) + "=",
+		"base64 without its sign": body(206, alnum, 22) + "/" + body(207, alnum, 20),
+	} {
+		if tok, ok := inspect(value, classify.Hint{Key: "VENDOR_KEY"}); !ok || tok.Rule != "possible-secret" {
+			t.Errorf("%s: reported %v as %q", shape, ok, tok.Rule)
+		}
+	}
+}
+
+// A value that fails the test of randomness by chance is a silent miss.
+func TestFewRandomValuesUnderAnyOtherKeyNameAreDropped(t *testing.T) {
+	const seeds = 2000
+	dropped := map[string]int{}
+	for seed := range uint64(seeds) {
+		for shape, value := range randomValues(1000 + 2*seed) {
+			if _, ok := inspect(value, classify.Hint{Key: "MISTRAL_KEY"}); !ok {
+				dropped[shape]++
+			}
+		}
+	}
+	for shape, n := range dropped {
+		if n > seeds/50 {
+			t.Errorf("%s: %d of %d are dropped, want at most 1 in 50", shape, n, seeds)
+		}
+	}
+}
+
+func TestKeysThatAreNoSecretsStayQuietWhateverTheirValue(t *testing.T) {
+	for _, key := range []string{
+		"PUBLIC_KEY", "JWT_PUBLIC_KEY", "STRIPE_PUBLISHABLE_KEY", "SUPABASE_ANON_KEY", "supabaseAnonKey",
+		"MISTRAL_KEY_ID", "KMS_KEY", "KMS_KEY_ID", "IDEMPOTENCY_KEY", "RECAPTCHA_SITE_KEY", "TURNSTILE_SITEKEY",
+		"POSTHOG_KEY", "SENTRY_KEY", "KEY_PREFIX", "MISTRAL_KEY_FILE", "MONKEY", "HOTKEY",
+	} {
+		for shape, value := range randomValues(170) {
+			if tok, ok := inspect(value, classify.Hint{Key: key}); ok {
+				t.Errorf("%s, %s: reported as %s", key, shape, tok.Rule)
+			}
+		}
+	}
+}
+
+func TestAReadableValueUnderAnyOtherKeyNameIsNoSecret(t *testing.T) {
+	for _, value := range []string{
+		"production", "my-app-cache-v2", "eu-west-1-prod-key-2", "k8s-prod-eu1-build-2026-12-19", "userProfileCacheKeyV2",
+		"My-App-Prod-Key-Version-2", "ctrl+shift+p", "users/2026/12/19/report-7.csv", "projects/p1/locations/global/keyRings/r1",
+		"com.acme.app.settings.v3", "12345678901234567890", "2026-12-19T21:04:02Z", "v1.27.5-linux-amd64", "node18-npm9-cache",
+		"AbCdEfGhIjKlMnOpQrStUv", "short1a2b3c", "/home/me/.ssh/id_ed25519", "~/.ssh/id_rsa_2", "keys/service.pem",
+		"https://keys.acme.io/v1/0a1b2c3d4e5f6a7b8c9d", "${MISTRAL}", "20261219T210402Z",
+	} {
+		for _, key := range []string{"MISTRAL_KEY", "KEY", "CACHE_KEY", "S3_OBJECT_KEY", "USERS_PRIMARY_KEY"} {
+			if tok, ok := inspect(value, classify.Hint{Key: key}); ok {
+				t.Errorf("%s=%s: reported as %s", key, value, tok.Rule)
+			}
+		}
+	}
+}
+
+func TestShortWordsForASecretAreKnown(t *testing.T) {
+	for _, key := range []string{"DB_PW", "dbPw", "ADMIN_PASSCODE", "GIT_CREDS"} {
+		if _, ok := inspect(plain, classify.Hint{Key: key}); !ok {
+			t.Errorf("%s: not reported", key)
+		}
+	}
+	for _, key := range []string{"SHOW_PW", "SHOW_PASSWORD"} {
+		if tok, ok := inspect("disabled", classify.Hint{Key: key}); !ok || tok.Rule != "generic-secret" || tok.Base != 2 {
+			t.Errorf("%s: reported %v as %q, want both alike", key, ok, tok.Rule)
+		}
+	}
+	if tok, ok := inspect("workload-identity", classify.Hint{Key: "GCP_CREDS"}); ok {
+		t.Errorf("a way to log in is reported as %s", tok.Rule)
+	}
+}
+
 func TestAuthenticationModesAreNotSecrets(t *testing.T) {
 	for _, tc := range []struct{ key, value string }{
 		{"MAIL_AUTH", "CRAM-MD5"}, {"DB_AUTH", "scram-sha-256"}, {"DB_AUTH", "SCRAM-SHA-256" + "-PLUS"},
