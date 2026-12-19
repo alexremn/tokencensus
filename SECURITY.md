@@ -77,8 +77,8 @@ intermediate reports in the runner's temporary directory until it ends, and, whe
 pass no `binary`, builds tokencensus from source, for which Go can download modules and a
 toolchain. It refuses a `path` or `sarif-file` that is relative or in the workspace and leaves it, as through a link. A SARIF file
 that it creates has mode `0600`; one that exists keeps its mode. The Action is tested by
-running its script in a container. Neither it nor the workflows of this repository have run
-on GitHub yet.
+running its script in a container, and CI runs it on this repository with a prebuilt binary.
+The release workflow has not run yet.
 
 ## Its Output Is Sensitive
 
