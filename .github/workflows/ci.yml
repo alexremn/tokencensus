@@ -23,6 +23,7 @@ jobs:
       # The same Docker-wrapped targets as local development.
       - run: make check
       - run: make build
+      - run: make vuln
 
   # Runs this repository's own Action on this repository.
   action:

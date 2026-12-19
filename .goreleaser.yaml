@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Used by .github/workflows/release.yml. Nothing has been released yet.
+# Used by .github/workflows/release.yml.
 version: 2
 
 project_name: tokencensus
@@ -80,6 +80,7 @@ homebrew_casks:
 release:
   draft: false
   prerelease: auto
+  header: "What changed, in words: [CHANGELOG.md](https://github.com/alexremn/tokencensus/blob/{{ .Tag }}/CHANGELOG.md)."
 
 changelog:
   use: github

@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 name: release
-# Nothing has been released. While the repository is private, a version tag
-# publishes nothing: both jobs are skipped. The first release also needs the secret
-# HOMEBREW_TAP_GITHUB_TOKEN.
+# A version tag publishes the archives, their signed checksums and the Homebrew
+# cask. tap-token.yml checks the token for the cask between releases.
 on:
   push:
     tags:
@@ -22,9 +21,23 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Without the token the release would be published and its cask would not.
+      - name: Require the token of the Homebrew tap
+        env:
+          HAS_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN != '' }}
+        run: |
+          [[ "$HAS_TAP_TOKEN" == true ]] || { echo "::error::HOMEBREW_TAP_GITHUB_TOKEN is empty or not set"; exit 1; }
+      # Full history, because the next step looks for the tagged commit on main.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: Require the tagged commit on main
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          git merge-base --is-ancestor "$SHA" refs/remotes/origin/main ||
+            { echo "::error::$SHA is not on main; refusing to release"; exit 1; }
       - run: make check
 
   goreleaser:

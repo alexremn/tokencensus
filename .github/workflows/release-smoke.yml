@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: Apache-2.0
+name: release-smoke
+# Uses the published Action as another repository does: at a release tag, built from
+# source. Dependabot moves the tag to each new release. Run it after a release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: Write a clean repository and one with a risky workflow
+        run: |
+          mkdir -p clean risky/.github/workflows
+          echo 'MODE=test' >clean/.env
+          printf 'on: push\npermissions: write-all\njobs: {}\n' >risky/.github/workflows/ci.yml
+      - uses: alexremn/tokencensus/action@v0.1.0
+        with:
+          path: clean
+      - id: risky
+        continue-on-error: true
+        uses: alexremn/tokencensus/action@v0.1.0
+        with:
+          path: risky
+          fail-on: medium
+      - name: The gate passed the clean one and failed the risky one
+        env:
+          CODE: ${{ steps.risky.outputs.exit-code }}
+        run: test "$CODE" = 2

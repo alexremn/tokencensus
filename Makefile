@@ -9,6 +9,8 @@ LINT_IMAGE       ?= golangci/golangci-lint:v2.15.0@sha256:fbfcfd12a6f8d7f1b97b33
 SHELLCHECK_IMAGE ?= koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
 ACTIONLINT_IMAGE ?= rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
 
+GOVULNCHECK ?= golang.org/x/vuln/cmd/govulncheck@v1.11.0
+
 # Build for the host platform even though the compiler runs in a Linux container.
 GOOS    ?= $(shell uname -s | tr '[:upper:]' '[:lower:]')
 GOARCH  ?= $(shell uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
@@ -39,7 +41,7 @@ SHELLCHECK := docker run --rm -v "$(CURDIR)":/src:ro -w /src $(SHELLCHECK_IMAGE)
 ACTIONLINT := docker run --rm -v "$(CURDIR)":/src:ro -w /src $(ACTIONLINT_IMAGE)
 endif
 
-.PHONY: build test test-hostile vet fmt fmt-check lint lint-ci spdx tidy examples check clean
+.PHONY: build test test-hostile vet fmt fmt-check lint lint-ci vuln spdx tidy examples check clean
 
 build:
 	$(GO_RUN) env CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) \
@@ -69,6 +71,10 @@ lint:
 lint-ci:
 	$(if $(SHELL_FILES),$(SHELLCHECK) $(SHELL_FILES))
 	$(if $(WORKFLOW_FILES),$(ACTIONLINT) $(WORKFLOW_FILES))
+
+# Known vulnerabilities in the dependencies and the standard library. Needs the network.
+vuln:
+	$(GO_RUN) go run $(GOVULNCHECK) ./...
 
 spdx:
 	$(GO_RUN) sh scripts/check_spdx.sh
