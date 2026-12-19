@@ -328,11 +328,15 @@ func TestEveryTokenOnTheLineOfAHeaderIsReported(t *testing.T) {
 
 func TestATokenInTheBlockOfAPrivateKeyDoesNotHideTheKey(t *testing.T) {
 	key := pemKey("\n")
+	oneLine := strings.ReplaceAll(key, "\n", `\n`) // as in a dotenv value
 	alone := scanRepo(t, tree{".env": "C=\"" + key + "\"\n"}).Findings[0].Fingerprint
 	for name, value := range map[string]string{
-		"before the header": githubPAT() + " " + key,
-		"in the body":       strings.Replace(key, "\n"+pemFooter, "\n"+githubPAT()+"\n"+pemFooter, 1),
-		"after the footer":  key + " " + githubPAT(),
+		"before the header":           githubPAT() + " " + key,
+		"in the body":                 strings.Replace(key, "\n"+pemFooter, "\n"+githubPAT()+"\n"+pemFooter, 1),
+		"after the footer":            key + " " + githubPAT(),
+		"one line, before the header": githubPAT() + `\n` + oneLine,
+		"one line, in the body":       strings.Replace(oneLine, `\n`+pemFooter, `\n`+githubPAT()+`\n`+pemFooter, 1),
+		"one line, after the footer":  oneLine + `\n` + githubPAT(),
 	} {
 		for form, text := range map[string]string{"quoted": "C=\"" + value + "\"\n", "bare": "C=" + value + "\n", "other text": "x " + value + "\n"} {
 			rules := map[string]int{}
@@ -356,6 +360,23 @@ func TestEveryLineBetweenTheLinesOfACertificateIsRead(t *testing.T) {
 		".env:2 C | github-pat-classic | dotenv local | pat github",
 		".env:4 C | aws-access-key-id | dotenv local | cloud_key aws",
 		".env:5 C | anthropic-api-key | dotenv local | api_key anthropic")
+}
+
+func TestTokensGluedToEachOtherInABlockAreAllReported(t *testing.T) {
+	assertFindings(t, scanRepo(t, tree{
+		".env": "C=\"" + certHeader + "\n" + githubPAT() + "." + awsKeyID() + "." + anthropicKey() + "\n" + certFooter + "\"\n",
+	}),
+		".env:2 C | anthropic-api-key | dotenv local | api_key anthropic",
+		".env:2 C | aws-access-key-id | dotenv local | cloud_key aws",
+		".env:2 C | github-pat-classic | dotenv local | pat github")
+}
+
+func TestATokenGluedToTheBodyOfAPrivateKeyDoesNotHideTheKey(t *testing.T) {
+	assertFindings(t, scanRepo(t, tree{
+		".env": "C=\"" + pemHeader + "\n" + githubPAT() + "." + body(alnum, 64) + "\n" + pemFooter + "\"\n",
+	}),
+		".env:1 C | private-key | dotenv local | api_key unknown",
+		".env:2 C | github-pat-classic | dotenv local | pat github")
 }
 
 func TestAWorkflowThatWritesAKeyFromASecretHoldsNoKey(t *testing.T) {

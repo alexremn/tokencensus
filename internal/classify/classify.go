@@ -100,6 +100,24 @@ func (in *Inspector) Inspect(value string, h Hint) (Token, bool) {
 	return Token{}, false
 }
 
+// CutTokens returns text without its tokens of a known shape, except private
+// keys, and calls found for each of them.
+func (in *Inspector) CutTokens(text string, h Hint, found func(Token)) string {
+	keyWords := words(h.Key)
+	for _, row := range patterns {
+		if row.rule == rulePrivateKey || !strings.Contains(text, row.marker) {
+			continue
+		}
+		text = row.re.ReplaceAllStringFunc(text, func(match string) string {
+			if !isPlaceholderMatch(row, match) && !isPublicByDesign(row, match, keyWords) {
+				found(in.fromPattern(row, match, h))
+			}
+			return " "
+		})
+	}
+	return text
+}
+
 // fromPattern describes a credential with a known shape.
 func (in *Inspector) fromPattern(p pattern, secret string, h Hint) Token {
 	t := Token{

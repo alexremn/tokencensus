@@ -34,6 +34,7 @@ type seenWords struct {
 // eachWord calls visit for the parts of a line that can hold a token, and for
 // each start of a PEM block, whose header has spaces.
 func eachWord(line string, visit func(word string)) {
+	line = lineBreaks.Replace(line)
 	start := 0
 	for i := 0; i <= len(line); i++ {
 		if i < len(line) && isWordByte(line[i]) {

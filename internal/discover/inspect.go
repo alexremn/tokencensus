@@ -3,8 +3,6 @@
 package discover
 
 import (
-	"fmt"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -171,25 +169,19 @@ func (f *file) inspect(at *place, value string, line, step int, h classify.Hint)
 	return found
 }
 
-// tokenWord matches the words that eachWord visits.
-var tokenWord = regexp.MustCompile(fmt.Sprintf(`[A-Za-z0-9_.-]{%d,}`, minTokenBytes))
+// lineBreaks replaces escapes for line breaks, as in a PEM block on one line.
+// Their letter would belong to the token after it. Neither a token nor a key
+// has a backslash.
+var lineBreaks = strings.NewReplacer(`\n`, " ", `\r`, " ")
 
 // cutTokens returns a text with PEM lines without its tokens of a known shape,
 // and calls found for each, with the number of its line in the text.
 func (f *file) cutTokens(text string, h classify.Hint, found func(offset int, t classify.Token)) string {
-	h.PatternOnly = true
-	lines := strings.Split(text, "\n")
+	lines := strings.Split(lineBreaks.Replace(text), "\n")
 	for i, line := range lines {
 		parts := strings.Split(line, "-----") // a token can be glued to a PEM line
 		for j, part := range parts {
-			parts[j] = tokenWord.ReplaceAllStringFunc(part, func(word string) string {
-				t, ok := f.inspector.Inspect(word, h)
-				if !ok {
-					return word
-				}
-				found(i, t)
-				return " "
-			})
+			parts[j] = f.inspector.CutTokens(part, h, func(t classify.Token) { found(i, t) })
 		}
 		lines[i] = strings.Join(parts, "-----")
 	}

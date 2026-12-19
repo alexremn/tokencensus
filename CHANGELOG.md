@@ -30,7 +30,8 @@ What changed in each release.
   `rk_live_` and `glrtr-`, not with `sk_live_` and `glrt-`.
 - A token behind a PEM header in the same value is found also after an escape such as `\t`, is reported
   with its key path, and makes an MCP server that is not pinned a finding. All tokens next to and
-  between the lines of a PEM block are reported, not only one of them, and none hides a private key.
+  between the lines of a PEM block are reported, not only one of them, also when the block is on one line
+  with `\n` in it, and none hides a private key. That can fail a `check` that passed.
 - `tokencensus version` prints `0.1.0` after `go install`, as the released builds do, not `v0.1.0`.
 - The Action stamps the version that it builds, so SARIF names the tag or commit and not `dev`.
 - On a Windows runner, which it never supported, the Action says so instead of blaming `sarif-file`.
