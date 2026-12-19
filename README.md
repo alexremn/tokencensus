@@ -222,7 +222,8 @@ so that a checkout cannot be used to test what your home directory holds; `triag
 ## GitHub Action
 
 The Action scans a checkout, writes a SARIF file and a step summary, and fails the job on a policy
-violation. It builds tokencensus from its own source, so it needs Go on the runner.
+violation. It runs on Linux and macOS runners, not on Windows. It builds tokencensus from its own
+source, so it needs Go on the runner.
 [examples/workflow.yml](examples/workflow.yml) is a complete workflow.
 
 ```yaml

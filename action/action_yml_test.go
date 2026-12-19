@@ -32,7 +32,7 @@ type manifest struct {
 	} `yaml:"runs"`
 }
 
-// inputs is the contract of design section 11: name, default, variable.
+// inputs is the contract of the Action: name, default, variable.
 var inputs = []struct{ name, def, env string }{
 	{"path", ".", "TC_PATH"},
 	{"ci", "true", "TC_CI"},
@@ -100,6 +100,9 @@ func TestManifestPassesEveryInputThroughEnvAndNeverIntoAScript(t *testing.T) {
 		if got, want := step.Env[in.env], "${{ inputs."+in.name+" }}"; got != want {
 			t.Errorf("env %s = %q, want %q", in.env, got, want)
 		}
+	}
+	if got, want := step.Env["TC_ACTION_REF"], "${{ github.action_ref }}"; got != want {
+		t.Errorf("env TC_ACTION_REF = %q, want %q", got, want)
 	}
 }
 

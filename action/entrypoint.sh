@@ -24,6 +24,11 @@ require_bool() {
   esac
 }
 
+# Its paths, D:\a\_temp and the like, are not the ones that the checks below know.
+if [ "${RUNNER_OS:-}" = Windows ]; then
+  fail "this Action runs on Linux and macOS runners, not on Windows"
+fi
+
 # --- inputs ---------------------------------------------------------------
 require_bool ci "$TC_CI"
 require_bool home "$TC_HOME"
@@ -107,8 +112,15 @@ else
   command -v go >/dev/null ||
     fail "this Action builds tokencensus from source; install Go 1.21+ before this step or pass \`binary\`"
   bin="$RUNNER_TEMP/tokencensus"
+  # The tag, branch or commit that the workflow names after "@". A local action has none.
+  case "$TC_ACTION_REF" in
+    '' | *[!A-Za-z0-9._/-]*) version=dev ;; # anything else could add a flag for the linker
+    v[0-9]*) version="${TC_ACTION_REF#v}" ;; # as in a released build
+    *) version="$TC_ACTION_REF" ;;
+  esac
   # actions/setup-go exports GOTOOLCHAIN=local; auto lets Go fetch the version go.mod asks for.
-  GOTOOLCHAIN=auto go build -C "$GITHUB_ACTION_PATH/.." -trimpath -o "$bin" ./cmd/tokencensus
+  GOTOOLCHAIN=auto go build -C "$GITHUB_ACTION_PATH/.." -trimpath -ldflags "-X main.version=$version" \
+    -o "$bin" ./cmd/tokencensus
 fi
 
 # --- arguments ------------------------------------------------------------

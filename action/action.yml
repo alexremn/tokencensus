@@ -87,4 +87,5 @@ runs:
         TC_SUMMARY: ${{ inputs.summary }}
         TC_SARIF_FILE: ${{ inputs.sarif-file }}
         TC_BINARY: ${{ inputs.binary }}
+        TC_ACTION_REF: ${{ github.action_ref }}
       run: bash "$GITHUB_ACTION_PATH/entrypoint.sh"
