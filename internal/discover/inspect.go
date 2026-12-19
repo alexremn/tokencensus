@@ -140,11 +140,12 @@ var mcpLoginFields = []string{
 func (f *file) inspect(at *place, value string, line, step int, h classify.Hint) bool {
 	found := false
 	lines := strings.Split(value, "\n")
-	for i, text := range lines {
-		f.note(text, line+i*step)
-	}
 	for i := 0; i < len(lines); i++ {
 		piece, more, complete := readPEM(lines[i], lines[i+1:])
+		// Not the whole line: a piece can be cut, and the sweep takes the rest.
+		for j, text := range strings.Split(piece, "\n") {
+			f.note(text, line+(i+j)*step)
+		}
 		if t, ok := f.inspector.Inspect(piece, h); ok {
 			f.add(finding.KindCredential, at, line+i*step, t)
 			found = true

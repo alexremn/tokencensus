@@ -272,6 +272,24 @@ func TestAHeaderWithoutAnEndDoesNotHideWhatFollows(t *testing.T) {
 		"~/.env:3 C | private-key | dotenv local | api_key unknown")
 }
 
+func TestATokenBehindAHeaderOnTheSameLineIsFound(t *testing.T) {
+	certificate := strings.Replace(pemHeader, "PRIVATE KEY", "CERTIFICATE", 1)
+	for name, files := range map[string]tree{
+		"workflow block":     {".github/workflows/a.yml": "jobs:\n  a:\n    steps:\n      - run: |\n          echo '" + certificate + "' > c; curl -u x:" + githubPAT() + " https://h/\n"},
+		"MCP environment":    {".mcp.json": `{"mcpServers":{"a":{"command":"x","env":{"C":"` + certificate + " " + githubPAT() + `"}}}}`},
+		"quoted value":       {".env": "C=\"" + certificate + " " + githubPAT() + "\"\n"},
+		"bare value":         {".env": "C=" + certificate + " " + githubPAT() + "\n"},
+		"comment":            {".env": "# " + certificate + " " + githubPAT() + "\n"},
+		"npmrc comment":      {".npmrc": "# " + certificate + " " + githubPAT() + "\n"},
+		"private key header": {".env": "C=\"" + pemHeader + " " + githubPAT() + "\"\n"},
+	} {
+		found := slices.ContainsFunc(scanRepo(t, files).Findings, func(f finding.Finding) bool { return f.Rule == "github-pat-classic" })
+		if !found {
+			t.Errorf("%s: the token is not found", name)
+		}
+	}
+}
+
 func TestAYAMLAliasIsNotFollowed(t *testing.T) {
 	assertFindings(t, scanHome(t, tree{".continue/config.yaml": "a: &x\n  apiKey: " + shapeless() + "\nb: *x\nc:\n  <<: *x\n"}),
 		"~/.continue/config.yaml:2 a.apiKey | generic-secret | continue ai-cli | api_key unknown")
