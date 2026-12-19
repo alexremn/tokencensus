@@ -12,7 +12,7 @@ import (
 
 // lines returns the lines of the file without their line ends.
 func (f *file) lines() []string {
-	return strings.Split(strings.ReplaceAll(string(f.data), "\r\n", "\n"), "\n")
+	return strings.Split(string(f.data), "\n")
 }
 
 var dotenvLine = regexp.MustCompile(`^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_.-]*)\s*=(.*)$`)

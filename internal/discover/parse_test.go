@@ -370,6 +370,35 @@ func TestAYAMLAliasIsNotFollowed(t *testing.T) {
 		"~/.continue/config.yaml:2 a.apiKey | generic-secret | continue ai-cli | api_key unknown")
 }
 
+func TestEveryKindOfLineEndGivesTheSameFindings(t *testing.T) {
+	files := tree{
+		".env":                    "A_TOKEN=" + shapeless() + "\n# " + githubPAT() + "\nB_TOKEN=\"" + shapeless() + "\"\nPRIVATE_KEY=\"" + pemKey("\n") + "\"\n",
+		".npmrc":                  "a=b\n//r/:_authToken=" + shapeless() + "\n",
+		".mcp.json":               "{\"mcpServers\":{\n\"a\":{\"env\":{\n\"A_TOKEN\":\"" + shapeless() + "\"}}}}\n",
+		".github/workflows/a.yml": "on: push\njobs:\n  a:\n    steps:\n      - run: |\n          echo\n          echo " + githubPAT() + " # " + githubPAT() + "\n",
+	}
+	ended := func(eol string) []string {
+		changed := tree{}
+		for path, text := range files {
+			changed[path] = strings.ReplaceAll(text, "\n", eol)
+		}
+		var got []string
+		for _, f := range scanRepo(t, changed).Findings {
+			got = append(got, describe(f)+" "+f.Fingerprint)
+		}
+		return got
+	}
+	want := ended("\n")
+	if len(want) < 7 {
+		t.Fatalf("%d findings, want at least 7", len(want))
+	}
+	for name, eol := range map[string]string{"Windows": "\r\n", "old Mac": "\r"} {
+		if got := ended(eol); !slices.Equal(got, want) {
+			t.Errorf("%s:\n%s\nwant:\n%s", name, strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
+	}
+}
+
 func TestAByteOrderMarkIsIgnored(t *testing.T) {
 	const bom = "\ufeff"
 	res := scanHome(t, tree{

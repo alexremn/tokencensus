@@ -85,8 +85,8 @@ func skipReason(err error) finding.SkipReason {
 	return finding.SkipRead
 }
 
-// readFile returns the content of a file of at most maxFileSize bytes and its
-// metadata. There is no data when the file is missing, empty or was read before,
+// readFile returns the content of a file of at most maxFileSize bytes, with "\n"
+// as the only line end, and its metadata. There is no data when the file is missing, empty or was read before,
 // and a reason when it exists but was not read.
 func (s *source) readFile(rel string) ([]byte, *visit, finding.SkipReason) {
 	f, info, err := s.openFile(rel)
@@ -116,6 +116,8 @@ func (s *source) readFile(rel string) ([]byte, *visit, finding.SkipReason) {
 		data = bytes.ReplaceAll(data, []byte{0}, nil)
 		data = bytes.TrimPrefix(bytes.TrimPrefix(data, []byte("\xff\xfe")), []byte("\xfe\xff"))
 	}
+	data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+	data = bytes.ReplaceAll(data, []byte("\r"), []byte("\n"))
 	return bytes.TrimPrefix(data, []byte("\ufeff")), v, ""
 }
 

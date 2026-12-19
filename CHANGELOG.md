@@ -23,6 +23,7 @@ What changed in each release.
 - `tokencensus version` prints `0.1.0` after `go install`, as the released builds do, not `v0.1.0`.
 - The Action stamps the version that it builds, so SARIF names the tag or commit and not `dev`.
 - On a Windows runner, which it never supported, the Action says so instead of blaming `sarif-file`.
+- Files whose lines end in a carriage return only are read line by line.
 - A workflow or template that fills a private key in from a secret, and holds none, is no longer
   reported as one.
 
