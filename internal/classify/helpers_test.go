@@ -33,6 +33,11 @@ func body(seed uint64, alphabet string, n int) string {
 
 func githubPAT() string { return "ghp_" + body(11, alnum, 36) }
 
+// statelessToken returns an installation token in the form ghs_APPID_JWT.
+func statelessToken(seed uint64) string {
+	return "ghs_" + body(seed, digits, 7) + "_" + jwt(`{"iss":"github","n":"`+body(seed+1, alnum, 200)+`"}`)
+}
+
 // shapeless returns a literal secret that no pattern recognises.
 func shapeless() string { return body(12, alnum, 24) }
 

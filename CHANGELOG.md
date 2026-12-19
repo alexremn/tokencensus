@@ -4,6 +4,12 @@ What changed in each release.
 
 ## [Unreleased]
 
+### Fixed
+
+- GitHub App installation tokens and the `GITHUB_TOKEN` of Actions are found in their new form,
+  `ghs_APPID_JWT`, and scored like the old one. Before, they were missed in workflows, comments and
+  example files, and scored as a secret of unknown type under a key name.
+
 ## [0.1.0] - 2026-12-19
 
 First release.

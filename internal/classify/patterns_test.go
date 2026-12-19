@@ -17,7 +17,7 @@ const (
 	base32  = upper + "234567"
 )
 
-// row is one line of the pattern table of the design, with a generated token.
+// row is one line of the pattern table, with a generated token.
 type row struct {
 	want  classify.Token
 	token string // lead + body
@@ -140,6 +140,36 @@ func TestDisplayedPrefixIsTheTableConstantNotTheInput(t *testing.T) {
 		if tok.Prefix != tc.want {
 			t.Errorf("%s: prefix %q, want %q", tc.name, tok.Prefix, tc.want)
 		}
+	}
+}
+
+// GitHub documents the form ghs_APPID_JWT for installation tokens since 2026.
+func TestAStatelessInstallationTokenIsTheSameCredentialAsAnOpaqueOne(t *testing.T) {
+	token := statelessToken(150)
+	want := mustInspect(t, "ghs_"+body(16, alnum, 36), classify.Hint{})
+	fingerprint := mustInspect(t, token, classify.Hint{}).Fingerprint
+	for name, tc := range map[string]struct {
+		value string
+		hint  classify.Hint
+	}{
+		"bare":                   {token, classify.Hint{}},
+		"known shapes only":      {token, classify.Hint{PatternOnly: true}},
+		"named":                  {token, classify.Hint{Key: "GITHUB_TOKEN"}},
+		"header":                 {"Authorization: Bearer " + token, classify.Hint{PatternOnly: true}},
+		"address of a clone":     {"https://x-access-token:" + token + "@github.com/o/r.git", classify.Hint{Key: "url"}},
+		"end of a sentence":      {"it was " + token + ".", classify.Hint{PatternOnly: true}},
+		"next to a weaker token": {token + " ASIA" + body(151, base32, 16), classify.Hint{PatternOnly: true}},
+	} {
+		got := mustInspect(t, tc.value, tc.hint)
+		if withoutFingerprint(got) != withoutFingerprint(want) {
+			t.Errorf("%s:\n got %s\nwant %s", name, withoutFingerprint(got), withoutFingerprint(want))
+		}
+		if got.Fingerprint != fingerprint {
+			t.Errorf("%s: the fingerprint is not that of the whole token", name)
+		}
+	}
+	if tok, ok := inspect("ghs_helper_module_for_the_2nd_installation_step", classify.Hint{PatternOnly: true}); ok {
+		t.Errorf("a long name that starts with ghs_ is reported as %s", tok.Rule)
 	}
 }
 

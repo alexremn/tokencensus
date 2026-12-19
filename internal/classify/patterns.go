@@ -15,6 +15,7 @@ const (
 	ruleGoogleAPIKey   = "google-api-key"
 	rulePrivateKey     = "private-key"
 	ruleJWT            = "jwt"
+	ruleInstallation   = "github-app-installation-token"
 )
 
 // pattern describes one token shape. All strings are constants: nothing shown
@@ -30,12 +31,15 @@ type pattern struct {
 	why                   string
 }
 
-// row builds a pattern; its arguments are in the column order of the design's table.
+// row builds a pattern; its arguments are in the column order of the table.
 func row(rule, title, provider string, class finding.Class, prefix, expr string, base int, why string) pattern {
 	// Redaction ignores word boundaries: in "-tghp_..." or "old_ghp_..." the
 	// token is glued to other text and must still go, and so must what follows
 	// it up to a separator: it can be the rest of a second token.
 	redact := strings.ReplaceAll(expr, `\b`, "") + `[A-Za-z0-9_-]*`
+	if rule == ruleInstallation {
+		redact = `ghs_([A-Za-z0-9]{36,}|[A-Za-z0-9.]+_eyJ)[A-Za-z0-9._-]*` // also one that is cut
+	}
 	if rule == ruleJWT {
 		redact += `(\.[A-Za-z0-9_-]+)*` // its parts are joined by dots
 	}
@@ -85,8 +89,9 @@ var patterns = []pattern{
 		`\bgho_[A-Za-z0-9]{36,}`, 3, "OAuth app token: does not expire on a schedule"),
 	row("github-app-user-token", "GitHub App user access token", "github", finding.ClassOAuthToken, "ghu_",
 		`\bghu_[A-Za-z0-9]{36,}`, 2, "GitHub App user token: eight hours unless the app turned expiry off"),
-	row("github-app-installation-token", "GitHub App installation token", "github", finding.ClassOAuthToken, "ghs_",
-		`\bghs_[A-Za-z0-9]{36,}`, 1, "installation token: one hour, or the length of its job for a workflow's GITHUB_TOKEN"),
+	// Opaque, or stateless since 2026: ghs_APPID_JWT, with a "." only in its JWT.
+	row(ruleInstallation, "GitHub App installation token", "github", finding.ClassOAuthToken, "ghs_",
+		`\bghs_([A-Za-z0-9]{36,}|[A-Za-z0-9.]+_eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)`, 1, "installation token: one hour, or the length of its job for a workflow's GITHUB_TOKEN"),
 	row("github-refresh-token", "GitHub App refresh token", "github", finding.ClassOAuthToken, "ghr_",
 		`\bghr_[A-Za-z0-9]{36,}`, 3, "refresh token: mints new access tokens"),
 	row("gitlab-runner-token", "GitLab runner authentication token", "gitlab", finding.ClassRunnerToken, "glrt-",
