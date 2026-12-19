@@ -41,7 +41,7 @@ SHELLCHECK := docker run --rm -v "$(CURDIR)":/src:ro -w /src $(SHELLCHECK_IMAGE)
 ACTIONLINT := docker run --rm -v "$(CURDIR)":/src:ro -w /src $(ACTIONLINT_IMAGE)
 endif
 
-.PHONY: build test test-hostile vet fmt fmt-check lint lint-ci vuln spdx tidy examples check clean
+.PHONY: build test test-hostile vet fmt fmt-check lint lint-ci vuln spdx licenses licenses-check tidy examples check clean
 
 build:
 	$(GO_RUN) env CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) \
@@ -79,6 +79,13 @@ vuln:
 spdx:
 	$(GO_RUN) sh scripts/check_spdx.sh
 
+# Run licenses after a change of dependencies; the releases ship the file.
+licenses:
+	$(GO_RUN) sh scripts/third_party_licenses.sh > THIRD_PARTY_LICENSES
+
+licenses-check:
+	$(GO_RUN) sh -c 'sh scripts/third_party_licenses.sh | diff -u THIRD_PARTY_LICENSES - || { echo "run make licenses" >&2; exit 1; }'
+
 tidy:
 	$(GO_RUN) go mod tidy
 
@@ -87,7 +94,7 @@ examples:
 	$(GO_RUN) go test ./cmd/tokencensus -run TestExamples -update
 
 # The gate for every commit.
-check: fmt-check vet lint test lint-ci spdx
+check: fmt-check vet lint test lint-ci spdx licenses-check
 
 clean:
 	rm -rf bin dist

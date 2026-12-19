@@ -21,6 +21,7 @@ make test PKG=./internal/score/... RUN=TestApply
 make test-hostile   # files made to be slow; 1 to 2 minutes
 make vuln           # govulncheck
 make examples       # rewrite examples/outputs after a change of the output
+make licenses       # rewrite THIRD_PARTY_LICENSES after a change of the dependencies
 ```
 
 `make check` must pass before a pull request is reviewed.

@@ -356,10 +356,12 @@ make test-hostile   # 8 MiB files made to be slow; 1 to 2 minutes
 make vuln           # govulncheck
 make build          # writes bin/tokencensus for this machine
 make examples       # rewrite examples/outputs after a change of the output
+make licenses       # rewrite THIRD_PARTY_LICENSES after a change of the dependencies
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
 
 ## License
 
-[Apache-2.0](LICENSE)
+[Apache-2.0](LICENSE). The libraries in the binary have their own:
+[THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).

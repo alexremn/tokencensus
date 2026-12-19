@@ -10,6 +10,8 @@ What changed in each release.
   finding when its value looks randomly generated. Names that end in `PW`, `PASSCODE` or `CREDS` are
   treated like those that end in `PASSWORD` or `CREDENTIALS`. A `check` that passed can fail now.
 
+- The release archives hold the licences of the libraries in the binary, as `THIRD_PARTY_LICENSES`.
+
 ### Fixed
 
 - GitHub App installation tokens and the `GITHUB_TOKEN` of Actions are found in their new form,
