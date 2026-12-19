@@ -21,7 +21,7 @@ jobs:
         run: |
           mkdir -p clean risky/.github/workflows
           echo 'MODE=test' >clean/.env
-          printf 'on: push\npermissions: write-all\njobs: {}\n' >risky/.github/workflows/ci.yml
+          printf 'on: push\npermissions: write-all\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: make\n' >risky/.github/workflows/ci.yml
       - uses: alexremn/tokencensus/action@v0.1.0
         with:
           path: clean
