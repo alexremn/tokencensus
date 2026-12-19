@@ -47,7 +47,7 @@ Or download an archive for Linux, macOS or Windows from the
 workflow of this repository built it. Check it with the [GitHub CLI](https://cli.github.com/):
 
 ```bash
-gh attestation verify tokencensus_0.1.0_linux_amd64.tar.gz --repo alexremn/tokencensus
+gh attestation verify tokencensus_0.2.0_linux_amd64.tar.gz --repo alexremn/tokencensus
 ```
 
 The tests run on Linux. The macOS and Windows builds are compiled from the same code.
@@ -231,7 +231,7 @@ source, so it needs Go on the runner.
 ```yaml
 - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
   with: {go-version: stable, cache: false}
-- uses: alexremn/tokencensus@VERSION # a release after v0.1.0, or the full SHA of the commit you reviewed
+- uses: alexremn/tokencensus@v0.2.0 # or the full SHA of the commit you reviewed
   with:
     fail-on: high
 ```
