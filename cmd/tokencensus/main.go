@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -17,8 +18,25 @@ import (
 	"github.com/alexremn/tokencensus/internal/classify"
 )
 
-// version is overridden at build time via -ldflags "-X main.version=...".
-var version = "dev"
+// unstamped is the version of a build without -ldflags "-X main.version=...".
+const unstamped = "dev"
+
+var version = unstamped
+
+// A build without the stamp, such as "go install ...@v0.1.0", still knows the
+// version of its module.
+func init() {
+	if info, ok := debug.ReadBuildInfo(); ok {
+		version = versionOf(version, info.Main.Version)
+	}
+}
+
+func versionOf(stamped, module string) string {
+	if stamped != unstamped || module == "" || module == "(devel)" {
+		return stamped
+	}
+	return module
+}
 
 const (
 	exitOK         = 0

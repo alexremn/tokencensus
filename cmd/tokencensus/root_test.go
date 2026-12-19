@@ -54,6 +54,21 @@ func TestVersionPrintsTheVersion(t *testing.T) {
 	}
 }
 
+func TestABuildWithoutAStampReportsTheVersionOfItsModule(t *testing.T) {
+	for name, tc := range map[string]struct{ stamped, module, want string }{
+		"release build":            {"0.1.0", "v0.2.0", "0.1.0"},
+		"go install of a release":  {"dev", "v0.1.0", "v0.1.0"},
+		"go build in a checkout":   {"dev", "(devel)", "dev"},
+		"build without build info": {"dev", "", "dev"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := versionOf(tc.stamped, tc.module); got != tc.want {
+				t.Errorf("versionOf(%q, %q) = %q, want %q", tc.stamped, tc.module, got, tc.want)
+			}
+		})
+	}
+}
+
 type failingWriter struct{}
 
 func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("disk full") }
