@@ -1,7 +1,7 @@
 ---
 name: Wrong finding
 about: Something harmless that was reported, or a credential that was missed
-labels: detection
+labels: bug
 ---
 
 <!-- Never paste a real credential: a made-up value of the same shape is enough. -->
