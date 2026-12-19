@@ -15,8 +15,8 @@ credential in a report: a made-up value of the same shape is enough.
 A secret value, or any part of one after its public type prefix, in any output of
 tokencensus is a vulnerability. Please report it as one.
 
-You will get an answer within a week. A fix and an advisory follow once the problem is
-confirmed, with credit for reporters who want it.
+You will get an answer as early as possible, within a week at the latest. A fix and an
+advisory follow once the problem is confirmed, with credit for reporters who want it.
 
 ## The Invariant
 
