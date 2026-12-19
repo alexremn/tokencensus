@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 name: release-smoke
 # Uses the published Action as another repository does: at a release tag, built from
-# source. Dependabot moves the tag to each new release. Run it after a release.
+# source. Dependabot moves the tag to each new release. Also runs the latest macOS and
+# Windows builds, which the other tests do not. Run it after a release.
 on:
   workflow_dispatch:
 
@@ -35,3 +36,39 @@ jobs:
         env:
           CODE: ${{ steps.risky.outputs.exit-code }}
         run: test "$CODE" = 2
+
+  builds:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install with Homebrew
+        if: runner.os == 'macOS'
+        run: brew install alexremn/tap/tokencensus
+      - name: Unpack the latest release
+        if: runner.os == 'Windows'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R alexremn/tokencensus -p '*_windows_amd64.zip'
+          7z x ./*.zip tokencensus.exe >/dev/null
+          cygpath -w "$PWD" >>"$GITHUB_PATH"
+      - name: A made-up token is found, fails the gate and is not shown
+        run: |
+          tokencensus version
+          body="$(openssl rand -hex 18)"
+          mkdir home
+          printf 'A_TOKEN=ghp_%s\n' "$body" >home/.env
+          tokencensus scan --home home >report.txt
+          code=0
+          tokencensus check --home home >>report.txt || code=$?
+          if grep -qF "$body" report.txt; then echo "the report shows the token"; exit 1; fi
+          cat report.txt
+          grep -q 'A_TOKEN' report.txt
+          test "$code" = 2
