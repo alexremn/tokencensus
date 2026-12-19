@@ -27,11 +27,11 @@ func words(key string) []string {
 }
 
 var secretWords = wordSet("token secret password passwd pwd apikey credential credentials auth authorization " +
-	"bearer pat passphrase pass pgpassword")
+	"bearer pat passphrase pass pgpassword pw passcode creds")
 
 // hiddenWords are never part of the name of something public. A name with one of
 // them and "public" belongs to a secret that was given a public name by mistake.
-var hiddenWords = wordSet("secret password passwd pwd pass passphrase credential credentials private")
+var hiddenWords = wordSet("secret password passwd pwd pw pass passphrase passcode credential credentials creds private")
 
 func isPublicWord(word string) bool { return word == "public" || word == "publishable" }
 
@@ -39,6 +39,15 @@ func isPublicWord(word string) bool { return word == "public" || word == "publis
 // but not "cache key".
 var keyQualifiers = wordSet("api access secret private auth encryption signing master app license service account " +
 	"session client admin deploy ssh gpg jwt hmac")
+
+// otherKey is the secretWord of a name that only ends in "key", such as
+// MISTRAL_KEY or KEY. There are more vendors than a list can hold, and such a name is
+// also used for what is no secret, so there the value decides: see isGenerated.
+const otherKey = "other key"
+
+// quietKeyWords are the words of a "key" that is no secret even when its value
+// is random: it identifies something (idempotency, kms), or every browser gets it.
+var quietKeyWords = wordSet("idempotency kms anon site sentry posthog")
 
 // providerWords maps a vendor's name to a provider. "unknown" ends the search: an
 // Azure OpenAI key is not an OpenAI key. "" names a vendor but no provider:
@@ -89,6 +98,8 @@ func secretWord(ws []string) string {
 		return ws[n-1]
 	case ws[n-1] == "key" && (n > 1 && keyQualifiers[ws[n-2]] || slices.ContainsFunc(ws, isVendor)):
 		return "key"
+	case ws[n-1] == "key" && !slices.ContainsFunc(ws, func(w string) bool { return quietKeyWords[w] }):
+		return otherKey
 	}
 	return ""
 }
@@ -106,9 +117,11 @@ func isNamedSecret(ws []string, v string) bool {
 	switch secretWord(ws) {
 	case "":
 		return false
-	case "auth", "authorization", "credential", "credentials":
+	case "auth", "authorization", "credential", "credentials", "creds":
 		// Such a name can also say how to authenticate: DB_AUTH=scram-sha-256.
 		return !isAuthMode(v)
+	case otherKey:
+		return isGenerated(v) && !slices.ContainsFunc(words(v), isPublicWord) // sb_publishable_...
 	}
 	return true
 }

@@ -4,6 +4,12 @@ What changed in each release.
 
 ## [Unreleased]
 
+### Added
+
+- A key name that only ends in `KEY`, such as `MISTRAL_KEY` or `SUPABASE_SERVICE_ROLE_KEY`, is a
+  finding when its value looks randomly generated. Names that end in `PW`, `PASSCODE` or `CREDS` are
+  treated like those that end in `PASSWORD` or `CREDENTIALS`. A `check` that passed can fail now.
+
 ### Fixed
 
 - GitHub App installation tokens and the `GITHUB_TOKEN` of Actions are found in their new form,

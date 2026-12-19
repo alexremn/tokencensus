@@ -166,8 +166,9 @@ check: FAIL · 10 violations (10 fail-on, 0 max-age, 0 world-readable, 0 not-ins
 | Local | `.env` and `.env.*` in the home directory and anywhere in a repository, `.npmrc` in both, `~/.aws/credentials`, `~/.kube/config`, `~/.pypirc`, `~/.netrc` |
 | CI (`--ci`) | in a repository: `.github/workflows/*.yml` and `*.yaml`, `.gitlab-ci.yml`, and the files of a runner installed at its root; in the home directory: the login files of a runner in `~/actions-runner` (`.runner`, `.credentials`, `.credentials_rsaparams`) and `~/.gitlab-runner/config.toml` |
 
-A credential is recognised by its shape (35 known token formats), as a password or token in a
-URL, or by a key name such as `DB_PASSWORD` or `apiKey` with a literal value. References such as
+A credential is recognised by its shape (35 known kinds of token), as a password or token in a
+URL, or by a key name such as `DB_PASSWORD` or `apiKey` with a literal value. A name that only ends in
+`KEY`, such as `MISTRAL_KEY`, counts when its value looks randomly generated. References such as
 `${VAR}`, `${{ secrets.X }}`, `op://...` or `encrypted:...` are not findings. A known token is found
 anywhere in a file that is read: in a comment its key is `(comment)`, and in a place where no
 credential belongs, such as the line `GITHUB_TOKEN: ghp_...` of an `.env` file, it is `(other text)`.
@@ -302,6 +303,11 @@ Placeholders with digits or mixed case (`changeme123`) are reported too. A file'
 - A value under a key name, unless it has 8 to 4096 characters, no spaces and not only digits. In
   `~/.netrc`, `~/.aws/credentials` and `~/.kube/config` this does not apply. A value with fewer than five
   different characters is missed everywhere.
+- Under a name that only ends in `KEY`, such as `MISTRAL_KEY`: a value with fewer than 20 letters and
+  digits, or one that looks like words, such as a passphrase or a key made of letters only. One in fifty random keys can
+  look like that too. No value is reported when the name has the word `ANON`, `SITE`, `SENTRY`, `POSTHOG`, `KMS`,
+  `IDEMPOTENCY`, `PUBLIC` or `PUBLISHABLE`, or the value has one of the last two. `API_KEY`, `SECRET_KEY`,
+  `ENCRYPTION_KEY` and the keys of vendors that tokencensus knows do not need a random value.
 - A value that repeats its key name (`SIGNING_KEY=signing-key`), unless it has a word like `secret`,
   `password` or `token`, and a URL password that equals the user name on a loopback address or a host without a
   dot, also when that is a production host (`postgres:postgres@prod-db`).

@@ -10,9 +10,10 @@ import (
 )
 
 const (
-	minLiteral  = 8
-	maxLiteral  = 4096
-	minDistinct = 5
+	minLiteral   = 8
+	maxLiteral   = 4096
+	minDistinct  = 5
+	minGenerated = 20 // letters and digits of a value that isGenerated accepts
 )
 
 var (
@@ -100,6 +101,40 @@ func isLiteral(v string) bool {
 		!allDigits.MatchString(v) && !pathLike.MatchString(v)
 }
 
+// isGenerated reports whether v looks like the output of a random generator and
+// not like words, a version, a date or a path. In random text the kind of
+// character (lower case, upper case, digit) changes often, in words rarely: it
+// asks for one change in six characters, two of them next to a digit.
+func isGenerated(v string) bool {
+	var length, changes, atDigit int
+	var last byte // 0 after a separator
+	for i := range len(v) {
+		kind := byte(0)
+		switch c := v[i]; {
+		case 'a' <= c && c <= 'z':
+			kind = 'a'
+		case 'A' <= c && c <= 'Z':
+			kind = 'A'
+		case '0' <= c && c <= '9':
+			kind = '0'
+		}
+		if kind != 0 {
+			length++
+		}
+		if kind != 0 && last != 0 && kind != last {
+			if kind == '0' || last == '0' {
+				atDigit++
+			}
+			if last != 'A' || kind != 'a' { // a capitalised word
+				changes++
+			}
+		}
+		last = kind
+	}
+	return length >= minGenerated && atDigit >= 2 && changes*6 >= length
+}
+
+// distinctBytes counts the different bytes of s.
 func distinctBytes(s string) int {
 	var seen [256]bool
 	n := 0
