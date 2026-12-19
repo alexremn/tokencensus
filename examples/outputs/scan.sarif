@@ -1,0 +1,920 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "tokencensus",
+          "version": "dev",
+          "informationUri": "https://github.com/alexremn/tokencensus",
+          "rules": [
+            {
+              "id": "anthropic-api-key",
+              "name": "Anthropic API key",
+              "shortDescription": {
+                "text": "Anthropic API key"
+              },
+              "fullDescription": {
+                "text": "static API key"
+              },
+              "help": {
+                "text": "static API key. Run `tokencensus triage` for rotation steps."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "5.5"
+              }
+            },
+            {
+              "id": "anthropic-oauth-access",
+              "name": "Claude OAuth access token",
+              "shortDescription": {
+                "text": "Claude OAuth access token"
+              },
+              "fullDescription": {
+                "text": "OAuth access token of a Claude account"
+              },
+              "help": {
+                "text": "OAuth access token of a Claude account. Run `tokencensus triage` for rotation steps."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "5.5"
+              }
+            },
+            {
+              "id": "anthropic-oauth-refresh",
+              "name": "Claude OAuth refresh token",
+              "shortDescription": {
+                "text": "Claude OAuth refresh token"
+              },
+              "fullDescription": {
+                "text": "refresh token: mints new access tokens"
+              },
+              "help": {
+                "text": "refresh token: mints new access tokens. Run `tokencensus triage` for rotation steps."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "5.5"
+              }
+            },
+            {
+              "id": "aws-access-key-id",
+              "name": "AWS access key ID (long-term)",
+              "shortDescription": {
+                "text": "AWS access key ID (long-term)"
+              },
+              "fullDescription": {
+                "text": "identifier of a long-term key; the secret is the paired secret access key"
+              },
+              "help": {
+                "text": "identifier of a long-term key; the secret is the paired secret access key. Run `tokencensus triage` for rotation steps."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "5.5"
+              }
+            },
+            {
+              "id": "aws-secret-access-key",
+              "name": "AWS secret access key",
+              "shortDescription": {
+                "text": "AWS secret access key"
+              },
+              "fullDescription": {
+                "text": "static cloud key"
+              },
+              "help": {
+                "text": "static cloud key. Run `tokencensus triage` for rotation steps."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "8.0"
+              }
+            },
+            {
+              "id": "gha-prt-secrets",
+              "name": "pull_request_target job with secret access",
+              "shortDescription": {
+                "text": "pull_request_target job with secret access"
+              },
+              "fullDescription": {
+                "text": "pull_request_target job checks out and can run the pull request's code with the base repository's token and secrets"
+              },
+              "help": {
+                "text": "pull_request_target job checks out and can run the pull request's code with the base repository's token and secrets. Run `tokencensus triage` for rotation steps."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "9.5"
+              }
+            },
+            {
+              "id": "gha-self-hosted-pr",
+              "name": "Self-hosted runner on pull request workflows",
+              "shortDescription": {
+                "text": "Self-hosted runner on pull request workflows"
+              },
+              "fullDescription": {
+                "text": "pull requests from forks run on this runner with the base repository's secrets"
+              },
+              "help": {
+                "text": "pull requests from forks run on this runner with the base repository's secrets. Run `tokencensus triage` for rotation steps."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "8.0"
+              }
+            },
+            {
+              "id": "gha-write-all",
+              "name": "Workflow grants write-all permissions",
+              "shortDescription": {
+                "text": "Workflow grants write-all permissions"
+              },
+              "fullDescription": {
+                "text": "GITHUB_TOKEN has write access to every scope"
+              },
+              "help": {
+                "text": "GITHUB_TOKEN has write access to every scope. Run `tokencensus triage` for rotation steps."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "5.5"
+              }
+            },
+            {
+              "id": "github-pat-fine-grained",
+              "name": "GitHub fine-grained personal access token",
+              "shortDescription": {
+                "text": "GitHub fine-grained personal access token"
+              },
+              "fullDescription": {
+                "text": "fine-grained PAT: limited to chosen repositories and permissions"
+              },
+              "help": {
+                "text": "fine-grained PAT: limited to chosen repositories and permissions. Run `tokencensus triage` for rotation steps."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "5.5"
+              }
+            },
+            {
+              "id": "keychain-login",
+              "name": "Login held in the OS keychain",
+              "shortDescription": {
+                "text": "Login held in the OS keychain"
+              },
+              "fullDescription": {
+                "text": "the token is in the OS keychain and was not inspected"
+              },
+              "help": {
+                "text": "the token is in the OS keychain and was not inspected. Run `tokencensus triage` for rotation steps."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "2.0"
+              }
+            },
+            {
+              "id": "kube-static-token",
+              "name": "Kubernetes static bearer token",
+              "shortDescription": {
+                "text": "Kubernetes static bearer token"
+              },
+              "fullDescription": {
+                "text": "static cluster credential, not an exec plugin"
+              },
+              "help": {
+                "text": "static cluster credential, not an exec plugin. Run `tokencensus triage` for rotation steps."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "8.0"
+              }
+            },
+            {
+              "id": "mcp-unpinned-endpoint",
+              "name": "MCP server with a hardcoded credential is not pinned",
+              "shortDescription": {
+                "text": "MCP server with a hardcoded credential is not pinned"
+              },
+              "fullDescription": {
+                "text": "launches an unpinned package or image and hands it a hardcoded credential"
+              },
+              "help": {
+                "text": "launches an unpinned package or image and hands it a hardcoded credential. Run `tokencensus triage` for rotation steps."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "5.5"
+              }
+            },
+            {
+              "id": "openai-api-key",
+              "name": "OpenAI API key",
+              "shortDescription": {
+                "text": "OpenAI API key"
+              },
+              "fullDescription": {
+                "text": "static API key"
+              },
+              "help": {
+                "text": "static API key. Run `tokencensus triage` for rotation steps."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "5.5"
+              }
+            },
+            {
+              "id": "opencode-credential",
+              "name": "Credential stored by opencode",
+              "shortDescription": {
+                "text": "Credential stored by opencode"
+              },
+              "fullDescription": {
+                "text": "provider credential in opencode's store"
+              },
+              "help": {
+                "text": "provider credential in opencode's store. Run `tokencensus triage` for rotation steps."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "5.5"
+              }
+            },
+            {
+              "id": "stripe-live-key",
+              "name": "Stripe live key",
+              "shortDescription": {
+                "text": "Stripe live key"
+              },
+              "fullDescription": {
+                "text": "live payment key"
+              },
+              "help": {
+                "text": "live payment key. Run `tokencensus triage` for rotation steps."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "8.0"
+              }
+            },
+            {
+              "id": "url-credential",
+              "name": "Credential embedded in a URL",
+              "shortDescription": {
+                "text": "Credential embedded in a URL"
+              },
+              "fullDescription": {
+                "text": "password or token embedded in a URL"
+              },
+              "help": {
+                "text": "password or token embedded in a URL. Run `tokencensus triage` for rotation steps."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "5.5"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "stripe-live-key",
+          "ruleIndex": 14,
+          "level": "error",
+          "message": {
+            "text": "Stripe live key at key STRIPE_SECRET_KEY: CRITICAL (6 points). live payment key (base 4); file is tracked by git (committed or staged) (+2)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "repo/.env",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "tokencensus/v1": "700d8840bb08aef7"
+          },
+          "properties": {
+            "severity": "CRITICAL",
+            "points": 6,
+            "kind": "credential",
+            "class": "api_key",
+            "provider": "stripe",
+            "prefix": "sk_live_",
+            "fingerprint": "5d20dcec8c53c948",
+            "git": "tracked"
+          }
+        },
+        {
+          "ruleId": "gha-prt-secrets",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "pull_request_target job with secret access at key jobs.build: CRITICAL (5 points). pull_request_target job checks out and can run the pull request's code with the base repository's token and secrets (base 5)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "repo/.github/workflows/preview.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "tokencensus/v1": "ca01bf1e02fc45c2"
+          },
+          "properties": {
+            "severity": "CRITICAL",
+            "points": 5,
+            "kind": "posture",
+            "provider": "github",
+            "git": "tracked"
+          }
+        },
+        {
+          "ruleId": "aws-access-key-id",
+          "ruleIndex": 3,
+          "level": "error",
+          "message": {
+            "text": "AWS access key ID (long-term) at key [default].aws_access_key_id: CRITICAL (5 points). identifier of a long-term key; the secret is the paired secret access key (base 2); file mode 0644 is group/world-readable (+1); not modified for 412 days (\u003e= 180) and no known expiry (+2)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "~/.aws/credentials"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "tokencensus/v1": "5a33fbdad0de2007"
+          },
+          "properties": {
+            "severity": "CRITICAL",
+            "points": 5,
+            "kind": "credential",
+            "class": "cloud_key",
+            "provider": "aws",
+            "prefix": "AKIA",
+            "fingerprint": "c8fece5e92956922",
+            "git": "none"
+          }
+        },
+        {
+          "ruleId": "aws-secret-access-key",
+          "ruleIndex": 4,
+          "level": "error",
+          "message": {
+            "text": "AWS secret access key at key [default].aws_secret_access_key: CRITICAL (7 points). static cloud key (base 4); file mode 0644 is group/world-readable (+1); not modified for 412 days (\u003e= 180) and no known expiry (+2)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "~/.aws/credentials"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "tokencensus/v1": "34237ddc056ddfb1"
+          },
+          "properties": {
+            "severity": "CRITICAL",
+            "points": 7,
+            "kind": "credential",
+            "class": "cloud_key",
+            "provider": "aws",
+            "fingerprint": "bee261a44ec03538",
+            "git": "none"
+          }
+        },
+        {
+          "ruleId": "github-pat-fine-grained",
+          "ruleIndex": 8,
+          "level": "error",
+          "message": {
+            "text": "GitHub fine-grained personal access token at key mcpServers.github.env.GITHUB_PERSONAL_ACCESS_TOKEN: CRITICAL (5 points). fine-grained PAT: limited to chosen repositories and permissions (base 2); file mode 0644 is group/world-readable (+1); not modified for 100 days (\u003e= 90) and no known expiry (+1); same credential found in 2 files (+1)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "~/.cursor/mcp.json"
+                },
+                "region": {
+                  "startLine": 7
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "tokencensus/v1": "03ba94cfc375b5c0"
+          },
+          "properties": {
+            "severity": "CRITICAL",
+            "points": 5,
+            "kind": "credential",
+            "class": "pat",
+            "provider": "github",
+            "prefix": "github_pat_",
+            "fingerprint": "0f895794808d8516",
+            "git": "none"
+          }
+        },
+        {
+          "ruleId": "kube-static-token",
+          "ruleIndex": 10,
+          "level": "error",
+          "message": {
+            "text": "Kubernetes static bearer token at key users[deploy-bot].token: CRITICAL (6 points). static cluster credential, not an exec plugin (base 4); not modified for 200 days (\u003e= 180) and no known expiry (+2)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "~/.kube/config"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "tokencensus/v1": "8235793b43361a54"
+          },
+          "properties": {
+            "severity": "CRITICAL",
+            "points": 6,
+            "kind": "credential",
+            "class": "kube_static",
+            "provider": "kubernetes",
+            "fingerprint": "12fb806859120fad",
+            "git": "none"
+          }
+        },
+        {
+          "ruleId": "url-credential",
+          "ruleIndex": 15,
+          "level": "error",
+          "message": {
+            "text": "Credential embedded in a URL at key DATABASE_URL: HIGH (4 points). password or token embedded in a URL (base 2); file is tracked by git (committed or staged) (+2)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "repo/.env",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "tokencensus/v1": "f3109b7a8e9e3fe3"
+          },
+          "properties": {
+            "severity": "HIGH",
+            "points": 4,
+            "kind": "credential",
+            "class": "api_key",
+            "provider": "unknown",
+            "fingerprint": "3abddf329edb979e",
+            "git": "tracked"
+          }
+        },
+        {
+          "ruleId": "gha-self-hosted-pr",
+          "ruleIndex": 6,
+          "level": "error",
+          "message": {
+            "text": "Self-hosted runner on pull request workflows at key jobs.build.runs-on: HIGH (4 points). pull requests from forks run on this runner with the base repository's secrets (base 4)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "repo/.github/workflows/preview.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "tokencensus/v1": "3ddeafa545a4658c"
+          },
+          "properties": {
+            "severity": "HIGH",
+            "points": 4,
+            "kind": "posture",
+            "provider": "github",
+            "git": "tracked"
+          }
+        },
+        {
+          "ruleId": "openai-api-key",
+          "ruleIndex": 12,
+          "level": "error",
+          "message": {
+            "text": "OpenAI API key at key OPENAI_API_KEY: HIGH (4 points). static API key (base 3); not modified for 120 days (\u003e= 90) and no known expiry (+1)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "~/.codex/auth.json"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "tokencensus/v1": "27067ebc89fc70c8"
+          },
+          "properties": {
+            "severity": "HIGH",
+            "points": 4,
+            "kind": "credential",
+            "class": "api_key",
+            "provider": "openai",
+            "prefix": "sk-proj-",
+            "fingerprint": "a56cb4d3ebbf0c09",
+            "git": "none"
+          }
+        },
+        {
+          "ruleId": "github-pat-fine-grained",
+          "ruleIndex": 8,
+          "level": "error",
+          "message": {
+            "text": "GitHub fine-grained personal access token at key mcpServers.github.env.GITHUB_PERSONAL_ACCESS_TOKEN: HIGH (4 points). fine-grained PAT: limited to chosen repositories and permissions (base 2); not modified for 100 days (\u003e= 90) and no known expiry (+1); same credential found in 2 files (+1)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "~/Library/Application%20Support/Claude/claude_desktop_config.json"
+                },
+                "region": {
+                  "startLine": 7
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "tokencensus/v1": "bd17d5875e409983"
+          },
+          "properties": {
+            "severity": "HIGH",
+            "points": 4,
+            "kind": "credential",
+            "class": "pat",
+            "provider": "github",
+            "prefix": "github_pat_",
+            "fingerprint": "0f895794808d8516",
+            "git": "none"
+          }
+        },
+        {
+          "ruleId": "gha-write-all",
+          "ruleIndex": 7,
+          "level": "warning",
+          "message": {
+            "text": "Workflow grants write-all permissions at key permissions: MEDIUM (3 points). GITHUB_TOKEN has write access to every scope (base 3)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "repo/.github/workflows/preview.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "tokencensus/v1": "5da54771c8e10be8"
+          },
+          "properties": {
+            "severity": "MEDIUM",
+            "points": 3,
+            "kind": "posture",
+            "provider": "github",
+            "git": "tracked"
+          }
+        },
+        {
+          "ruleId": "anthropic-api-key",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "Anthropic API key at key ANTHROPIC_API_KEY: MEDIUM (3 points). static API key (base 3)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "repo/services/api/.env",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "tokencensus/v1": "316bd9c73e57948d"
+          },
+          "properties": {
+            "severity": "MEDIUM",
+            "points": 3,
+            "kind": "credential",
+            "class": "api_key",
+            "provider": "anthropic",
+            "prefix": "sk-ant-api03-",
+            "fingerprint": "b31ebc48b077cf44",
+            "git": "untracked"
+          }
+        },
+        {
+          "ruleId": "anthropic-oauth-access",
+          "ruleIndex": 1,
+          "level": "warning",
+          "message": {
+            "text": "Claude OAuth access token at key claudeAiOauth.accessToken: MEDIUM (2 points). OAuth access token of a Claude account (base 3); expires within 24h (-1)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "~/.claude/.credentials.json"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "tokencensus/v1": "2e159ab9779c52a0"
+          },
+          "properties": {
+            "severity": "MEDIUM",
+            "points": 2,
+            "kind": "credential",
+            "class": "oauth_token",
+            "provider": "anthropic",
+            "prefix": "sk-ant-oat01-",
+            "fingerprint": "69b8835d517e4ae6",
+            "git": "none"
+          }
+        },
+        {
+          "ruleId": "anthropic-oauth-refresh",
+          "ruleIndex": 2,
+          "level": "warning",
+          "message": {
+            "text": "Claude OAuth refresh token at key claudeAiOauth.refreshToken: MEDIUM (3 points). refresh token: mints new access tokens (base 3)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "~/.claude/.credentials.json"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "tokencensus/v1": "ce2fa77851065a4c"
+          },
+          "properties": {
+            "severity": "MEDIUM",
+            "points": 3,
+            "kind": "credential",
+            "class": "oauth_token",
+            "provider": "anthropic",
+            "prefix": "sk-ant-ort01-",
+            "fingerprint": "701a697374880ffd",
+            "git": "none"
+          }
+        },
+        {
+          "ruleId": "mcp-unpinned-endpoint",
+          "ruleIndex": 11,
+          "level": "warning",
+          "message": {
+            "text": "MCP server with a hardcoded credential is not pinned at key mcpServers.github: MEDIUM (3 points). launches an unpinned package or image and hands it a hardcoded credential (base 3)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "~/.cursor/mcp.json"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "tokencensus/v1": "66e9ee3e58ac44bd"
+          },
+          "properties": {
+            "severity": "MEDIUM",
+            "points": 3,
+            "kind": "posture",
+            "provider": "unknown",
+            "git": "none"
+          }
+        },
+        {
+          "ruleId": "opencode-credential",
+          "ruleIndex": 13,
+          "level": "warning",
+          "message": {
+            "text": "Credential stored by opencode at key deepseek.key: MEDIUM (3 points). provider credential in opencode's store (base 3)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "~/.local/share/opencode/auth.json"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "tokencensus/v1": "6d73e1420d1919f9"
+          },
+          "properties": {
+            "severity": "MEDIUM",
+            "points": 3,
+            "kind": "credential",
+            "class": "api_key",
+            "provider": "unknown",
+            "fingerprint": "88a5496f85bcda9a",
+            "git": "none"
+          }
+        },
+        {
+          "ruleId": "keychain-login",
+          "ruleIndex": 9,
+          "level": "note",
+          "message": {
+            "text": "Login held in the OS keychain at key github.com: LOW (1 point). the token is in the OS keychain and was not inspected (base 1)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "~/.config/gh/hosts.yml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "tokencensus/v1": "73dcf05638d8a11a"
+          },
+          "properties": {
+            "severity": "LOW",
+            "points": 1,
+            "kind": "login",
+            "class": "oauth_token",
+            "provider": "github",
+            "git": "none"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: Apache-2.0
+name: release
+# Nothing has been released. While the repository is private, a version tag
+# publishes nothing: both jobs are skipped. The first release also needs the secret
+# HOMEBREW_TAP_GITHUB_TOKEN.
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+*"
+
+permissions:
+  contents: read
+
+# A release of a private repository cannot be downloaded, so its cask would be
+# broken: every job is skipped while the repository is private.
+jobs:
+  # Runs the code of the repository and third-party images, so it can write nothing.
+  gate:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make check
+
+  goreleaser:
+    needs: gate
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # create the release and upload its assets
+      id-token: write # cosign keyless signing and provenance
+      attestations: write # store the build provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          # Not go-version-file: setup-go would install exactly the "go 1.26.0" of go.mod,
+          # without the security fixes of later patch releases.
+          go-version: "1.26"
+          check-latest: true
+          # A cache written by another workflow run must not reach a release build.
+          cache: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.6
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Pushes the generated cask to alexremn/homebrew-tap.
+          HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+      # One attestation over checksums.txt covers every archive.
+      # Verify: gh attestation verify <archive> --repo alexremn/tokencensus
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/checksums.txt

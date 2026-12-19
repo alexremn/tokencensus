@@ -1,0 +1,12 @@
+home/.aws/credentials	0644	412	untracked
+home/.claude/.credentials.json	0600	2	untracked
+home/.codex/auth.json	0600	120	untracked
+home/.config/gh/hosts.yml	0600	20	untracked
+home/.cursor/mcp.json	0644	100	untracked
+home/.local/share/opencode/auth.json	0600	30	untracked
+home/Library/Application Support/Claude/claude_desktop_config.json	0600	100	untracked
+home/.kube/config	0600	200	untracked
+repo/.env	0644	10	tracked
+repo/.env.example	0644	10	tracked
+repo/services/api/.env	0600	10	untracked
+repo/.github/workflows/preview.yml	0644	10	tracked

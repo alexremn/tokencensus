@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Example: scan every pull request with the tokencensus Action. Copy it to
+# .github/workflows/tokencensus.yml of the repository to scan.
+#
+# tokencensus has no release yet, so the Action builds itself from source and
+# @main stands for "the commit you reviewed": replace it with a full commit SHA.
+# While alexremn/tokencensus is private, only repositories that its Actions
+# access settings allow can use it.
+name: tokencensus
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  census:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write # only for the upload step
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - id: census
+        uses: alexremn/tokencensus/action@main
+        with:
+          fail-on: high
+          # counts keeps paths and key names out of the log and the step summary,
+          # which are public in a public repository.
+          summary: counts
+      # Optional, and needs code scanning: shows the findings, with their paths
+      # and key names, to people with write access.
+      - if: ${{ !cancelled() && steps.census.outputs.sarif-file != '' }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ steps.census.outputs.sarif-file }}

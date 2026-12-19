@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "github": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "__TC_DUMMY_GITHUB_PAT__"
+      }
+    },
+    "search": {
+      "url": "https://mcp.example.com/search",
+      "headers": {
+        "Authorization": "Bearer ${env:SEARCH_TOKEN}"
+      }
+    }
+  }
+}

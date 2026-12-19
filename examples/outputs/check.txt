@@ -1,0 +1,13 @@
+FAIL fail-on        CRITICAL  repo/.env:3  key STRIPE_SECRET_KEY  (stripe-live-key)
+FAIL fail-on        CRITICAL  repo/.github/workflows/preview.yml:5  key jobs.build  (gha-prt-secrets)
+FAIL fail-on        CRITICAL  ~/.aws/credentials:2  key [default].aws_access_key_id  (aws-access-key-id)
+FAIL fail-on        CRITICAL  ~/.aws/credentials:3  key [default].aws_secret_access_key  (aws-secret-access-key)
+FAIL fail-on        CRITICAL  ~/.cursor/mcp.json:7  key mcpServers.github.env.GITHUB_PERSONAL_ACCESS_TOKEN  (github-pat-fine-grained)
+FAIL fail-on        CRITICAL  ~/.kube/config:6  key users[deploy-bot].token  (kube-static-token)
+FAIL fail-on        HIGH      repo/.env:2  key DATABASE_URL  (url-credential)
+FAIL fail-on        HIGH      repo/.github/workflows/preview.yml:6  key jobs.build.runs-on  (gha-self-hosted-pr)
+FAIL fail-on        HIGH      ~/.codex/auth.json:2  key OPENAI_API_KEY  (openai-api-key)
+FAIL fail-on        HIGH      ~/Library/Application Support/Claude/claude_desktop_config.json:7  key mcpServers.github.env.GITHUB_PERSONAL_ACCESS_TOKEN  (github-pat-fine-grained)
+Not inspected (1):
+  symlink            repo/ops/.env
+check: FAIL · 10 violations (10 fail-on, 0 max-age, 0 world-readable, 0 not-inspected) · 17 findings · 1 not inspected

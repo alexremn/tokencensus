@@ -1,0 +1,29 @@
+tokencensus triage · incident: ai-cli · window: 72h (since 2026-11-28T00:00:00Z) · scanned: ~, repo
+
+ 1. [CRITICAL] GitHub fine-grained personal access token · unchanged since the incident began: assume exposed
+    do: Delete the token at GitHub Settings > Developer settings > Personal access tokens; review the security log; issue a fine-grained replacement.
+    at ~/.cursor/mcp.json:7  key mcpServers.github.env.GITHUB_PERSONAL_ACCESS_TOKEN  (pat, github_pat_…, 0f895794808d8516)
+    at ~/Library/Application Support/Claude/claude_desktop_config.json:7  key mcpServers.github.env.GITHUB_PERSONAL_ACCESS_TOKEN  (pat, github_pat_…, 0f895794808d8516)
+ 2. [HIGH] OpenAI API key · unchanged since the incident began: assume exposed
+    do: Revoke the key in the OpenAI dashboard (API keys or Admin keys), create a new one, update this file.
+    at ~/.codex/auth.json:2  key OPENAI_API_KEY  (api_key, sk-proj-…, a56cb4d3ebbf0c09)
+ 3. [MEDIUM] Credential stored by opencode · unchanged since the incident began: assume exposed
+    do: Revoke the key or login at the provider this entry names, then run `opencode auth logout` and `opencode auth login`.
+    at ~/.local/share/opencode/auth.json:4  key deepseek.key  (api_key, -, 88a5496f85bcda9a)
+ 4. [MEDIUM] Claude OAuth access token · changed since the incident began: confirm it was rotated, not just refreshed
+    do: The login that Claude Code stored (`.credentials.json`): run `claude auth logout` (or `/logout` at the Claude Code prompt), then log in again. A token from `claude setup-token` kept in a settings file: create a new one, replace it and delete this one; no command is documented that revokes the old token.
+    at ~/.claude/.credentials.json:3  key claudeAiOauth.accessToken  (oauth_token, sk-ant-oat01-…, 69b8835d517e4ae6)
+ 5. [MEDIUM] Claude OAuth refresh token · changed since the incident began: confirm it was rotated, not just refreshed
+    do: The login that Claude Code stored (`.credentials.json`): run `claude auth logout` (or `/logout` at the Claude Code prompt), then log in again. A token from `claude setup-token` kept in a settings file: create a new one, replace it and delete this one; no command is documented that revokes the old token.
+    at ~/.claude/.credentials.json:4  key claudeAiOauth.refreshToken  (oauth_token, sk-ant-ort01-…, 701a697374880ffd)
+ 6. [MEDIUM] MCP server with a hardcoded credential is not pinned
+    do: Pin the package or image to an exact version or digest, or use https; then rotate the credential it received.
+    at ~/.cursor/mcp.json:3  key mcpServers.github  (-, -, -)
+ 7. [LOW] Login held in the OS keychain · not inspected: treat as exposed
+    do: The token is in the OS keyring and was not inspected. If this machine was exposed, revoke the token on its host: a `gh` login under Settings > Applications > Authorized OAuth Apps > GitHub CLI, a pasted personal access token under Settings > Developer settings > Personal access tokens. Then run `gh auth login`.
+    at ~/.config/gh/hosts.yml:1  key github.com  (oauth_token, -, -)
+
+Not inspected (1):
+  symlink            repo/ops/.env
+
+7 steps: 1 critical, 1 high, 4 medium, 1 low

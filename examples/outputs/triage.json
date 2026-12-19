@@ -1,0 +1,316 @@
+{
+  "schema": "tokencensus.triage/v1",
+  "version": "dev",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "incident": "ai-cli",
+  "since": "72h0m0s",
+  "incident_start": "2026-11-28T00:00:00Z",
+  "roots": [
+    {
+      "scope": "home",
+      "path": "~"
+    },
+    {
+      "scope": "repo",
+      "path": "repo"
+    }
+  ],
+  "summary": {
+    "critical": 1,
+    "high": 1,
+    "medium": 4,
+    "low": 1,
+    "total": 7
+  },
+  "steps": [
+    {
+      "severity": "CRITICAL",
+      "title": "GitHub fine-grained personal access token",
+      "action": "Delete the token at GitHub Settings \u003e Developer settings \u003e Personal access tokens; review the security log; issue a fine-grained replacement.",
+      "since": "unchanged",
+      "findings": [
+        {
+          "id": "03ba94cfc375b5c0",
+          "kind": "credential",
+          "rule": "github-pat-fine-grained",
+          "title": "GitHub fine-grained personal access token",
+          "severity": "CRITICAL",
+          "points": 5,
+          "reasons": [
+            "fine-grained PAT: limited to chosen repositories and permissions (base 2)",
+            "file mode 0644 is group/world-readable (+1)",
+            "not modified for 100 days (\u003e= 90) and no known expiry (+1)",
+            "same credential found in 2 files (+1)"
+          ],
+          "group": "mcp",
+          "tool": "cursor",
+          "provider": "github",
+          "class": "pat",
+          "prefix": "github_pat_",
+          "fingerprint": "0f895794808d8516",
+          "reuse": 2,
+          "path": "~/.cursor/mcp.json",
+          "line": 7,
+          "key": "mcpServers.github.env.GITHUB_PERSONAL_ACCESS_TOKEN",
+          "scope": "home",
+          "mode": "0644",
+          "group_readable": true,
+          "world_readable": true,
+          "modified_at": "2026-08-23T00:00:00Z",
+          "age_days": 100,
+          "git": "none"
+        },
+        {
+          "id": "bd17d5875e409983",
+          "kind": "credential",
+          "rule": "github-pat-fine-grained",
+          "title": "GitHub fine-grained personal access token",
+          "severity": "HIGH",
+          "points": 4,
+          "reasons": [
+            "fine-grained PAT: limited to chosen repositories and permissions (base 2)",
+            "not modified for 100 days (\u003e= 90) and no known expiry (+1)",
+            "same credential found in 2 files (+1)"
+          ],
+          "group": "mcp",
+          "tool": "claude-desktop",
+          "provider": "github",
+          "class": "pat",
+          "prefix": "github_pat_",
+          "fingerprint": "0f895794808d8516",
+          "reuse": 2,
+          "path": "~/Library/Application Support/Claude/claude_desktop_config.json",
+          "line": 7,
+          "key": "mcpServers.github.env.GITHUB_PERSONAL_ACCESS_TOKEN",
+          "scope": "home",
+          "mode": "0600",
+          "group_readable": false,
+          "world_readable": false,
+          "modified_at": "2026-08-23T00:00:00Z",
+          "age_days": 100,
+          "git": "none"
+        }
+      ]
+    },
+    {
+      "severity": "HIGH",
+      "title": "OpenAI API key",
+      "action": "Revoke the key in the OpenAI dashboard (API keys or Admin keys), create a new one, update this file.",
+      "since": "unchanged",
+      "findings": [
+        {
+          "id": "27067ebc89fc70c8",
+          "kind": "credential",
+          "rule": "openai-api-key",
+          "title": "OpenAI API key",
+          "severity": "HIGH",
+          "points": 4,
+          "reasons": [
+            "static API key (base 3)",
+            "not modified for 120 days (\u003e= 90) and no known expiry (+1)"
+          ],
+          "group": "ai-cli",
+          "tool": "codex",
+          "provider": "openai",
+          "class": "api_key",
+          "prefix": "sk-proj-",
+          "fingerprint": "a56cb4d3ebbf0c09",
+          "reuse": 1,
+          "path": "~/.codex/auth.json",
+          "line": 2,
+          "key": "OPENAI_API_KEY",
+          "scope": "home",
+          "mode": "0600",
+          "group_readable": false,
+          "world_readable": false,
+          "modified_at": "2026-08-03T00:00:00Z",
+          "age_days": 120,
+          "git": "none"
+        }
+      ]
+    },
+    {
+      "severity": "MEDIUM",
+      "title": "Credential stored by opencode",
+      "action": "Revoke the key or login at the provider this entry names, then run `opencode auth logout` and `opencode auth login`.",
+      "since": "unchanged",
+      "findings": [
+        {
+          "id": "6d73e1420d1919f9",
+          "kind": "credential",
+          "rule": "opencode-credential",
+          "title": "Credential stored by opencode",
+          "severity": "MEDIUM",
+          "points": 3,
+          "reasons": [
+            "provider credential in opencode's store (base 3)"
+          ],
+          "group": "ai-cli",
+          "tool": "opencode",
+          "provider": "unknown",
+          "class": "api_key",
+          "fingerprint": "88a5496f85bcda9a",
+          "reuse": 1,
+          "path": "~/.local/share/opencode/auth.json",
+          "line": 4,
+          "key": "deepseek.key",
+          "scope": "home",
+          "mode": "0600",
+          "group_readable": false,
+          "world_readable": false,
+          "modified_at": "2026-11-01T00:00:00Z",
+          "age_days": 30,
+          "git": "none"
+        }
+      ]
+    },
+    {
+      "severity": "MEDIUM",
+      "title": "Claude OAuth access token",
+      "action": "The login that Claude Code stored (`.credentials.json`): run `claude auth logout` (or `/logout` at the Claude Code prompt), then log in again. A token from `claude setup-token` kept in a settings file: create a new one, replace it and delete this one; no command is documented that revokes the old token.",
+      "since": "changed",
+      "findings": [
+        {
+          "id": "2e159ab9779c52a0",
+          "kind": "credential",
+          "rule": "anthropic-oauth-access",
+          "title": "Claude OAuth access token",
+          "severity": "MEDIUM",
+          "points": 2,
+          "reasons": [
+            "OAuth access token of a Claude account (base 3)",
+            "expires within 24h (-1)"
+          ],
+          "group": "ai-cli",
+          "tool": "claude-code",
+          "provider": "anthropic",
+          "class": "oauth_token",
+          "prefix": "sk-ant-oat01-",
+          "fingerprint": "69b8835d517e4ae6",
+          "reuse": 1,
+          "path": "~/.claude/.credentials.json",
+          "line": 3,
+          "key": "claudeAiOauth.accessToken",
+          "scope": "home",
+          "mode": "0600",
+          "group_readable": false,
+          "world_readable": false,
+          "modified_at": "2026-11-29T00:00:00Z",
+          "age_days": 2,
+          "git": "none",
+          "expires_at": "2026-12-01T03:00:00Z",
+          "scopes": [
+            "user:inference",
+            "user:profile"
+          ]
+        }
+      ]
+    },
+    {
+      "severity": "MEDIUM",
+      "title": "Claude OAuth refresh token",
+      "action": "The login that Claude Code stored (`.credentials.json`): run `claude auth logout` (or `/logout` at the Claude Code prompt), then log in again. A token from `claude setup-token` kept in a settings file: create a new one, replace it and delete this one; no command is documented that revokes the old token.",
+      "since": "changed",
+      "findings": [
+        {
+          "id": "ce2fa77851065a4c",
+          "kind": "credential",
+          "rule": "anthropic-oauth-refresh",
+          "title": "Claude OAuth refresh token",
+          "severity": "MEDIUM",
+          "points": 3,
+          "reasons": [
+            "refresh token: mints new access tokens (base 3)"
+          ],
+          "group": "ai-cli",
+          "tool": "claude-code",
+          "provider": "anthropic",
+          "class": "oauth_token",
+          "prefix": "sk-ant-ort01-",
+          "fingerprint": "701a697374880ffd",
+          "reuse": 1,
+          "path": "~/.claude/.credentials.json",
+          "line": 4,
+          "key": "claudeAiOauth.refreshToken",
+          "scope": "home",
+          "mode": "0600",
+          "group_readable": false,
+          "world_readable": false,
+          "modified_at": "2026-11-29T00:00:00Z",
+          "age_days": 2,
+          "git": "none",
+          "scopes": [
+            "user:inference",
+            "user:profile"
+          ]
+        }
+      ]
+    },
+    {
+      "severity": "MEDIUM",
+      "title": "MCP server with a hardcoded credential is not pinned",
+      "action": "Pin the package or image to an exact version or digest, or use https; then rotate the credential it received.",
+      "findings": [
+        {
+          "id": "66e9ee3e58ac44bd",
+          "kind": "posture",
+          "rule": "mcp-unpinned-endpoint",
+          "title": "MCP server with a hardcoded credential is not pinned",
+          "severity": "MEDIUM",
+          "points": 3,
+          "reasons": [
+            "launches an unpinned package or image and hands it a hardcoded credential (base 3)"
+          ],
+          "group": "mcp",
+          "tool": "cursor",
+          "provider": "unknown",
+          "path": "~/.cursor/mcp.json",
+          "line": 3,
+          "key": "mcpServers.github",
+          "scope": "home",
+          "mode": "0644",
+          "group_readable": true,
+          "world_readable": true,
+          "modified_at": "2026-08-23T00:00:00Z",
+          "age_days": 100,
+          "git": "none"
+        }
+      ]
+    },
+    {
+      "severity": "LOW",
+      "title": "Login held in the OS keychain",
+      "action": "The token is in the OS keyring and was not inspected. If this machine was exposed, revoke the token on its host: a `gh` login under Settings \u003e Applications \u003e Authorized OAuth Apps \u003e GitHub CLI, a pasted personal access token under Settings \u003e Developer settings \u003e Personal access tokens. Then run `gh auth login`.",
+      "since": "unknown",
+      "findings": [
+        {
+          "id": "73dcf05638d8a11a",
+          "kind": "login",
+          "rule": "keychain-login",
+          "title": "Login held in the OS keychain",
+          "severity": "LOW",
+          "points": 1,
+          "reasons": [
+            "the token is in the OS keychain and was not inspected (base 1)"
+          ],
+          "group": "ai-cli",
+          "tool": "gh",
+          "provider": "github",
+          "class": "oauth_token",
+          "path": "~/.config/gh/hosts.yml",
+          "line": 1,
+          "key": "github.com",
+          "scope": "home",
+          "git": "none"
+        }
+      ]
+    }
+  ],
+  "skipped": [
+    {
+      "path": "repo/ops/.env",
+      "reason": "symlink",
+      "scope": "repo"
+    }
+  ]
+}

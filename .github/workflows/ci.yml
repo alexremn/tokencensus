@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: Apache-2.0
+name: ci
+# Pull requests only: release.yml runs the same gate on every tag.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The same Docker-wrapped targets as local development.
+      - run: make check
+      - run: make build
+
+  # Runs this repository's own Action on this repository.
+  action:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make build
+      - id: census
+        uses: ./action
+        with:
+          binary: bin/tokencensus
+          path: .
+          fail-on: ""
+      - name: The Action names a SARIF file that is not empty
+        env:
+          SARIF_FILE: ${{ steps.census.outputs.sarif-file }}
+        run: test -s "$SARIF_FILE"

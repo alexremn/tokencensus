@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: Apache-2.0
+name: tokencensus
+description: >-
+  Inventory the credentials left in a checkout (.env keys, MCP configs, risky
+  workflows, hardcoded tokens), write SARIF and a step summary, and fail on policy.
+author: alexremn
+
+branding:
+  icon: shield
+  color: red
+
+inputs:
+  path:
+    description: >-
+      Root of the repository to scan. A path that is relative or in the workspace must not leave it,
+      as through a link.
+    required: false
+    default: "."
+  ci:
+    description: Also read workflows, GitLab CI files and runner configs (true or false).
+    required: false
+    default: "true"
+  home:
+    description: Also scan the home directory of the runner user, for self-hosted runners (true or false).
+    required: false
+    default: "false"
+  providers:
+    description: Comma-separated providers to keep, for example "github,aws". Empty keeps all.
+    required: false
+    default: ""
+  fail-on:
+    description: >-
+      Lowest severity that fails the job: critical, high or medium. The gate also fails when
+      a file of the repository could not be inspected. Empty turns the gate off and cannot be
+      combined with max-age or fail-world-readable.
+    required: false
+    default: "high"
+  max-age:
+    description: >-
+      Fail on credentials older than this many days. Age is the file's modification time, which
+      a fresh checkout resets, so this is of use mainly with home. Empty means no limit.
+    required: false
+    default: ""
+  fail-world-readable:
+    description: Fail on credential files that every user of the machine can read (true or false).
+    required: false
+    default: "false"
+  summary:
+    description: >-
+      What the step summary shows: counts, full or none. The summary and the log of a public
+      repository are public, and full puts the paths and key names of live credentials in both.
+    required: false
+    default: "counts"
+  sarif-file:
+    description: >-
+      Where to write the SARIF report. The directory must exist, and a path in the workspace must
+      not leave it through a link. Empty means tokencensus.sarif in the runner's temp directory.
+    required: false
+    default: ""
+  binary:
+    description: Path to a prebuilt tokencensus. Empty builds it from the source of this action, which needs Go 1.21+.
+    required: false
+    default: ""
+
+outputs:
+  exit-code:
+    description: Exit code of the gate. 0 is clean or no gate, 1 is an error, 2 is a policy violation.
+    value: ${{ steps.tokencensus.outputs.exit-code }}
+  sarif-file:
+    description: Absolute path of the SARIF report.
+    value: ${{ steps.tokencensus.outputs.sarif-file }}
+
+runs:
+  using: composite
+  steps:
+    - id: tokencensus
+      shell: bash
+      # Inputs reach the script only through env: an expression inside run would be shell code.
+      env:
+        TC_PATH: ${{ inputs.path }}
+        TC_CI: ${{ inputs.ci }}
+        TC_HOME: ${{ inputs.home }}
+        TC_PROVIDERS: ${{ inputs.providers }}
+        TC_FAIL_ON: ${{ inputs.fail-on }}
+        TC_MAX_AGE: ${{ inputs.max-age }}
+        TC_FAIL_WORLD_READABLE: ${{ inputs.fail-world-readable }}
+        TC_SUMMARY: ${{ inputs.summary }}
+        TC_SARIF_FILE: ${{ inputs.sarif-file }}
+        TC_BINARY: ${{ inputs.binary }}
+      run: bash "$GITHUB_ACTION_PATH/entrypoint.sh"

@@ -1,0 +1,98 @@
+[
+  {
+    "RuleID": "stripe-live-key",
+    "File": "repo/.env",
+    "StartLine": 3,
+    "Commit": "",
+    "Fingerprint": "tokencensus:repo/.env:stripe-live-key:3:STRIPE_SECRET_KEY",
+    "Secret": "tokencensus-fp:5d20dcec8c53c948"
+  },
+  {
+    "RuleID": "aws-access-key-id",
+    "File": "~/.aws/credentials",
+    "StartLine": 2,
+    "Commit": "",
+    "Fingerprint": "tokencensus:~/.aws/credentials:aws-access-key-id:2:[default].aws_access_key_id",
+    "Secret": "tokencensus-fp:c8fece5e92956922"
+  },
+  {
+    "RuleID": "aws-secret-access-key",
+    "File": "~/.aws/credentials",
+    "StartLine": 3,
+    "Commit": "",
+    "Fingerprint": "tokencensus:~/.aws/credentials:aws-secret-access-key:3:[default].aws_secret_access_key",
+    "Secret": "tokencensus-fp:bee261a44ec03538"
+  },
+  {
+    "RuleID": "github-pat-fine-grained",
+    "File": "~/.cursor/mcp.json",
+    "StartLine": 7,
+    "Commit": "",
+    "Fingerprint": "tokencensus:~/.cursor/mcp.json:github-pat-fine-grained:7:mcpServers.github.env.GITHUB_PERSONAL_ACCESS_TOKEN",
+    "Secret": "tokencensus-fp:0f895794808d8516"
+  },
+  {
+    "RuleID": "kube-static-token",
+    "File": "~/.kube/config",
+    "StartLine": 6,
+    "Commit": "",
+    "Fingerprint": "tokencensus:~/.kube/config:kube-static-token:6:users[deploy-bot].token",
+    "Secret": "tokencensus-fp:12fb806859120fad"
+  },
+  {
+    "RuleID": "url-credential",
+    "File": "repo/.env",
+    "StartLine": 2,
+    "Commit": "",
+    "Fingerprint": "tokencensus:repo/.env:url-credential:2:DATABASE_URL",
+    "Secret": "tokencensus-fp:3abddf329edb979e"
+  },
+  {
+    "RuleID": "openai-api-key",
+    "File": "~/.codex/auth.json",
+    "StartLine": 2,
+    "Commit": "",
+    "Fingerprint": "tokencensus:~/.codex/auth.json:openai-api-key:2:OPENAI_API_KEY",
+    "Secret": "tokencensus-fp:a56cb4d3ebbf0c09"
+  },
+  {
+    "RuleID": "github-pat-fine-grained",
+    "File": "~/Library/Application Support/Claude/claude_desktop_config.json",
+    "StartLine": 7,
+    "Commit": "",
+    "Fingerprint": "tokencensus:~/Library/Application Support/Claude/claude_desktop_config.json:github-pat-fine-grained:7:mcpServers.github.env.GITHUB_PERSONAL_ACCESS_TOKEN",
+    "Secret": "tokencensus-fp:0f895794808d8516"
+  },
+  {
+    "RuleID": "anthropic-api-key",
+    "File": "repo/services/api/.env",
+    "StartLine": 1,
+    "Commit": "",
+    "Fingerprint": "tokencensus:repo/services/api/.env:anthropic-api-key:1:ANTHROPIC_API_KEY",
+    "Secret": "tokencensus-fp:b31ebc48b077cf44"
+  },
+  {
+    "RuleID": "anthropic-oauth-access",
+    "File": "~/.claude/.credentials.json",
+    "StartLine": 3,
+    "Commit": "",
+    "Fingerprint": "tokencensus:~/.claude/.credentials.json:anthropic-oauth-access:3:claudeAiOauth.accessToken",
+    "Secret": "tokencensus-fp:69b8835d517e4ae6"
+  },
+  {
+    "RuleID": "anthropic-oauth-refresh",
+    "File": "~/.claude/.credentials.json",
+    "StartLine": 4,
+    "Commit": "",
+    "Fingerprint": "tokencensus:~/.claude/.credentials.json:anthropic-oauth-refresh:4:claudeAiOauth.refreshToken",
+    "Secret": "tokencensus-fp:701a697374880ffd"
+  },
+  {
+    "RuleID": "opencode-credential",
+    "File": "~/.local/share/opencode/auth.json",
+    "StartLine": 4,
+    "Commit": "",
+    "Fingerprint": "tokencensus:~/.local/share/opencode/auth.json:opencode-credential:4:deepseek.key",
+    "Secret": "tokencensus-fp:88a5496f85bcda9a"
+  }
+]

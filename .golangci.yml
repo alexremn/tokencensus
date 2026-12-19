@@ -1,0 +1,41 @@
+version: "2"
+run:
+  tests: true
+linters:
+  enable: [errcheck, govet, ineffassign, staticcheck, unused, gosec, revive, misspell, forbidigo, depguard]
+  settings:
+    forbidigo:
+      forbid:
+        - pattern: '^(fmt\.Print(f|ln)?|print|println)$'
+          msg: write to the injected io.Writer; stdout and stderr are leak-checked channels
+        - pattern: '^log\.'
+          msg: tokencensus has no logger; a log line is an unreviewed output channel
+        - pattern: '^os\.Std(out|err)$'
+          msg: write to the injected io.Writer; stdout and stderr are leak-checked channels
+    depguard:
+      rules:
+        no-network-no-exec:
+          files: ["$all", "!$test"]
+          deny:
+            - {pkg: net/http, desc: tokencensus makes no network calls}
+            - {pkg: os/exec, desc: tokencensus runs no other program}
+            - {pkg: log, desc: tokencensus has no logger}
+        output-packages-cannot-open-files:
+          files: ["**/internal/render/**", "**/internal/score/**", "**/internal/finding/**", "!$test"]
+          deny:
+            - {pkg: os, desc: "packages that build output only see sanitised findings, never files"}
+  exclusions:
+    generated: lax
+    presets: [comments, common-false-positives, legacy, std-error-handling]
+    rules:
+      - linters: [gosec]
+        path: _test\.go
+      # main hands the real streams to the commands; tests never ship.
+      - linters: [forbidigo]
+        path: (^|/)cmd/tokencensus/main\.go$|_test\.go$
+        text: os\.Std(out|err)
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+formatters:
+  enable: [gofmt, goimports]
