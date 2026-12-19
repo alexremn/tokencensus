@@ -111,7 +111,7 @@ func (s sandbox) run(t *testing.T, overrides map[string]string) result {
 	}
 	env := map[string]string{
 		"PATH":                os.Getenv("PATH"),
-		"GITHUB_ACTION_PATH":  filepath.Dir(script),
+		"GITHUB_ACTION_PATH":  filepath.Dir(filepath.Dir(script)),
 		"GITHUB_STEP_SUMMARY": s.summary,
 		"GITHUB_OUTPUT":       s.output,
 		"GITHUB_WORKSPACE":    s.work,
@@ -598,7 +598,7 @@ func TestNoReportIsLeftBehindExceptTheSarifFile(t *testing.T) {
 func TestWithoutABinaryTheActionBuildsItsOwnSourceAndStampsItsVersion(t *testing.T) {
 	bin := t.TempDir()
 	writeFile(t, filepath.Join(bin, "go"), stubGo, 0o755)
-	actionDir, err := filepath.Abs(".")
+	root, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -621,7 +621,7 @@ func TestWithoutABinaryTheActionBuildsItsOwnSourceAndStampsItsVersion(t *testing
 		})
 
 		want := strings.Join([]string{
-			"GOTOOLCHAIN=auto", "build", "-C", actionDir + "/..", "-trimpath", "-ldflags", "-X main.version=" + version,
+			"GOTOOLCHAIN=auto", "build", "-C", root, "-trimpath", "-ldflags", "-X main.version=" + version,
 			"-o", filepath.Join(s.temp, "tokencensus"), "./cmd/tokencensus", "",
 		}, "\x1f")
 		if calls := readOptional(t, s.goCalls); calls != want {

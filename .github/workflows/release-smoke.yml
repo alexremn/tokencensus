@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 name: release-smoke
 # Uses the published Action as another repository does: at a release tag, built from
-# source. Dependabot moves the tag to each new release. Also runs the latest macOS and
-# Windows builds, which the other tests do not. Run it after a release.
+# source. After v0.1.0 the path of the Action is alexremn/tokencensus, without /action, and
+# Dependabot changes only the version: correct both lines by hand with the next release.
+# Also runs the latest macOS and Windows builds, which the other tests do not. Run it after
+# a release.
 on:
   workflow_dispatch:
 

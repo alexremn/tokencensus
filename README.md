@@ -229,10 +229,13 @@ source, so it needs Go on the runner.
 ```yaml
 - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
   with: {go-version: stable, cache: false}
-- uses: alexremn/tokencensus/action@v0.1.0 # or the full SHA of the commit you reviewed
+- uses: alexremn/tokencensus@VERSION # a release after v0.1.0, or the full SHA of the commit you reviewed
   with:
     fail-on: high
 ```
+
+In v0.1.0 the Action is at another path: `alexremn/tokencensus/action@v0.1.0`. Dependabot does not change
+a path, so a workflow that has the old one needs an edit by hand.
 
 | Input | Default | Meaning |
 | --- | --- | --- |

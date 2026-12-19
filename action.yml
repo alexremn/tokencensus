@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 name: tokencensus
-description: >-
-  Inventory the credentials left in a checkout (.env keys, MCP configs, risky
-  workflows, hardcoded tokens), write SARIF and a step summary, and fail on policy.
+# Under 125 characters, for the Marketplace.
+description: Find credentials left in a checkout (.env, MCP configs, workflows), write SARIF and a summary, fail on policy.
 author: alexremn
 
 branding:
@@ -88,4 +87,4 @@ runs:
         TC_SARIF_FILE: ${{ inputs.sarif-file }}
         TC_BINARY: ${{ inputs.binary }}
         TC_ACTION_REF: ${{ github.action_ref }}
-      run: bash "$GITHUB_ACTION_PATH/entrypoint.sh"
+      run: bash "$GITHUB_ACTION_PATH/action/entrypoint.sh"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 #
-# Runs tokencensus for action.yml, which maps every input to a TC_* variable.
+# Runs tokencensus for ../action.yml, which maps every input to a TC_* variable.
 # Inputs are hostile: they are only compared, or passed on as one quoted
 # argument, and are never echoed. Works with bash 3.2 (macOS runners), where
 # expanding an empty array is an error under set -u.
@@ -119,7 +119,7 @@ else
     *) version="$TC_ACTION_REF" ;;
   esac
   # actions/setup-go exports GOTOOLCHAIN=local; auto lets Go fetch the version go.mod asks for.
-  GOTOOLCHAIN=auto go build -C "$GITHUB_ACTION_PATH/.." -trimpath -ldflags "-X main.version=$version" \
+  GOTOOLCHAIN=auto go build -C "$GITHUB_ACTION_PATH" -trimpath -ldflags "-X main.version=$version" \
     -o "$bin" ./cmd/tokencensus
 fi
 

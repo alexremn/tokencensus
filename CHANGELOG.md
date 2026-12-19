@@ -4,12 +4,17 @@ What changed in each release.
 
 ## [Unreleased]
 
+### Changed
+
+- **The Action has another path: `alexremn/tokencensus` instead of `alexremn/tokencensus/action`.**
+  Dependabot keeps the old path when it updates the version, which then fails, so change the `uses:`
+  line by hand.
+
 ### Added
 
 - A key name that only ends in `KEY`, such as `MISTRAL_KEY` or `SUPABASE_SERVICE_ROLE_KEY`, is a
   finding when its value looks randomly generated. Names that end in `PW`, `PASSCODE` or `CREDS` are
   treated like those that end in `PASSWORD` or `CREDENTIALS`. A `check` that passed can fail now.
-
 - The release archives hold the licences of the libraries in the binary, as `THIRD_PARTY_LICENSES`.
 
 ### Fixed
