@@ -164,7 +164,7 @@ check: FAIL · 10 violations (10 fail-on, 0 max-age, 0 world-readable, 0 not-ins
 | AI tools | config files (JSON, YAML, TOML, `.env`) directly in `~/.claude`, `~/.codex`, `~/.cursor`, `~/.opencode`, `~/.config/opencode`, `~/.local/share/opencode`, `~/.continue`, `~/.windsurf`, `~/.codeium/windsurf` and `~/.aider`; `~/.claude.json`; `~/.aider*` config files; `~/.config/gh/hosts.yml` |
 | MCP servers | `claude_desktop_config.json` of Claude Desktop, `~/.cursor/mcp.json`, `.mcp.json` and `.cursor/mcp.json` anywhere in a repository, and the servers configured in the files above: environment, headers, arguments and URLs |
 | Local | `.env` and `.env.*` in the home directory and anywhere in a repository, `.npmrc` in both, `~/.aws/credentials`, `~/.kube/config`, `~/.pypirc`, `~/.netrc` |
-| CI (`--ci`) | in a repository: `.github/workflows/*.yml` and `*.yaml`, `.gitlab-ci.yml`, and the files of a runner installed at its root; in the home directory: `~/actions-runner`, `~/.gitlab-runner/config.toml` |
+| CI (`--ci`) | in a repository: `.github/workflows/*.yml` and `*.yaml`, `.gitlab-ci.yml`, and the files of a runner installed at its root; in the home directory: the login files of a runner in `~/actions-runner` (`.runner`, `.credentials`, `.credentials_rsaparams`) and `~/.gitlab-runner/config.toml` |
 
 A credential is recognised by its shape (35 known token formats), as a password or token in a
 URL, or by a key name such as `DB_PASSWORD` or `apiKey` with a literal value. References such as
@@ -179,7 +179,7 @@ secrets or check out the pull request, and self-hosted runners that run pull req
 server that holds a credential is flagged when it is reached over plain `http` on another machine, or
 runs a package or image without an exact version: none, `latest` or a range. The launchers it knows are
 `npx`, `bunx`, `pnpx`, `npm exec`, `npm x`, `bun x`, `pnpm dlx`, `yarn dlx`, `uvx`, `uv tool run`,
-`pipx run`, and `docker` or `podman` with `run` or `container run`, also behind `env` or as the first
+`pipx run`, and `docker` or `podman` with `run` or `container run`, also behind `env` without options or as the first
 command of one `sh -c`, `bash -lc` or `cmd /c`.
 
 The check for a checkout of the pull request is a heuristic. It knows `actions/checkout` with a `ref`
@@ -277,7 +277,7 @@ is refused.
     in a keychain are reported as `login` where a config file shows them; those of Codex and Cursor are not.
   - `~/.aws/config`, `~/.aws/sso/cache`, `~/.aws/cli/cache`, `~/.config/gcloud`, `~/.ssh`,
     `~/.docker/config.json`, `~/.git-credentials`, `~/.config/anthropic` (the `ant` CLI),
-    `~/.config/github-copilot`, `~/.gemini`, shell history and rc files, transcripts and logs of AI tools.
+    `~/.config/github-copilot`, `~/.gemini`, `~/actions-runner/.env`, shell history and rc files, transcripts and logs of AI tools.
   - In a repository: `.envrc`, `.env-prod`, `.env_local`, `prod.env`, `.vscode/mcp.json`,
     `.claude/settings*.json`, a `config.toml` that is no GitLab runner config, git history, and everything
     in `node_modules`, `vendor`, `build`, `dist` and similar directories. None of this is listed as skipped.
@@ -303,8 +303,8 @@ Placeholders with digits or mixed case (`changeme123`) are reported too. A file'
   `~/.netrc`, `~/.aws/credentials` and `~/.kube/config` this does not apply. A value with fewer than five
   different characters is missed everywhere.
 - A value that repeats its key name (`SIGNING_KEY=signing-key`), unless it has a word like `secret`,
-  `password` or `token`, and a URL password that equals the user name on a host without a dot, also when
-  that is a production host (`postgres:postgres@prod-db`).
+  `password` or `token`, and a URL password that equals the user name on a loopback address or a host without a
+  dot, also when that is a production host (`postgres:postgres@prod-db`).
 - Under a key or header that ends in `AUTH`, `AUTHORIZATION` or `CREDENTIALS`: a value made only of words
   about logging in, such as `scram-sha-256`, but also `password-1`.
 - Under a name with `PUBLIC` or `PUBLISHABLE`, unless it also has a word like `SECRET` or `PASSWORD`. Google
