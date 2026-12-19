@@ -1,5 +1,10 @@
 # tokencensus
 
+[![release](https://img.shields.io/github/v/release/alexremn/tokencensus?sort=semver&color=blue)](https://github.com/alexremn/tokencensus/releases)
+[![CI](https://github.com/alexremn/tokencensus/actions/workflows/ci.yml/badge.svg)](https://github.com/alexremn/tokencensus/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/alexremn/tokencensus.svg)](https://pkg.go.dev/github.com/alexremn/tokencensus)
+[![License](https://img.shields.io/github/license/alexremn/tokencensus)](LICENSE)
+
 > An AI CLI, an MCP server or a CI runner was compromised. Which of my credentials
 > were within reach, and which do I rotate first?
 
@@ -20,19 +25,45 @@ secret scanner for source code or git history: use
 [keyspan](https://github.com/alexremn/keyspan) to find out what breaks when you rotate
 something. A clean report is no proof that a machine is clean: read [the limits](#limits).
 
-## Quick start
+![tokencensus scan, triage and check on made-up credentials](docs/demo.gif)
 
-There is no release yet. Building needs Docker and make, and no Go toolchain. The demo needs git:
+## Install
+
+macOS and Linux, with Homebrew:
 
 ```bash
-make build            # writes bin/tokencensus for this machine
+brew install alexremn/tap/tokencensus
+```
 
-# Try it on made-up credentials first:
+With Go 1.26 or later:
+
+```bash
+go install github.com/alexremn/tokencensus/cmd/tokencensus@latest
+```
+
+Or download an archive for Linux, macOS or Windows from the
+[releases page](https://github.com/alexremn/tokencensus/releases). Each one is listed in
+`checksums.txt`, comes with a software bill of materials, and has an attestation that the release
+workflow of this repository built it. Check it with the [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify tokencensus_0.1.0_linux_amd64.tar.gz --repo alexremn/tokencensus
+```
+
+The tests run on Linux. The macOS and Windows builds are compiled from the same code.
+
+## Quick start
+
+```bash
+tokencensus triage              # what to rotate first, from your home directory
+tokencensus scan --repo . --ci  # everything, with the current repository and its CI files
+```
+
+To try it on made-up credentials first, in a clone of this repository:
+
+```bash
 bash examples/materialize.sh /tmp/tokencensus-demo "$(date +%s)"
-./bin/tokencensus scan --home /tmp/tokencensus-demo/home --repo /tmp/tokencensus-demo/repo --ci
-
-# Then on your own home directory:
-./bin/tokencensus triage
+tokencensus scan --home /tmp/tokencensus-demo/home --repo /tmp/tokencensus-demo/repo --ci
 ```
 
 Treat a report as confidential: it says where your live credentials are.
@@ -191,13 +222,12 @@ so that a checkout cannot be used to test what your home directory holds; `triag
 
 The Action scans a checkout, writes a SARIF file and a step summary, and fails the job on a policy
 violation. It builds tokencensus from its own source, so it needs Go on the runner.
-[examples/workflow.yml](examples/workflow.yml) is a complete workflow. While this repository is private,
-only repositories that its Actions access settings allow can use it.
+[examples/workflow.yml](examples/workflow.yml) is a complete workflow.
 
 ```yaml
 - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
   with: {go-version: stable, cache: false}
-- uses: alexremn/tokencensus/action@main # replace main with the commit you reviewed
+- uses: alexremn/tokencensus/action@v0.1.0 # or the full SHA of the commit you reviewed
   with:
     fail-on: high
 ```
@@ -316,8 +346,12 @@ Everything runs in Docker through make:
 make check          # format, vet, lint, tests with the race detector, shell and workflow lint
 make test PKG=./internal/score/... RUN=TestApply
 make test-hostile   # 8 MiB files made to be slow; 1 to 2 minutes
+make vuln           # govulncheck
+make build          # writes bin/tokencensus for this machine
 make examples       # rewrite examples/outputs after a change of the output
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
 
 ## License
 

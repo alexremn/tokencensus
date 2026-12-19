@@ -3,10 +3,8 @@
 # Example: scan every pull request with the tokencensus Action. Copy it to
 # .github/workflows/tokencensus.yml of the repository to scan.
 #
-# tokencensus has no release yet, so the Action builds itself from source and
-# @main stands for "the commit you reviewed": replace it with a full commit SHA.
-# While alexremn/tokencensus is private, only repositories that its Actions
-# access settings allow can use it.
+# The Action builds tokencensus from its own source at the ref you name. A tag can
+# be moved: to pin exactly what you reviewed, replace v0.1.0 with its full commit SHA.
 name: tokencensus
 
 on:
@@ -31,7 +29,7 @@ jobs:
           go-version: stable
           cache: false
       - id: census
-        uses: alexremn/tokencensus/action@main
+        uses: alexremn/tokencensus/action@v0.1.0
         with:
           fail-on: high
           # counts keeps paths and key names out of the log and the step summary,

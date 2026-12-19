@@ -23,7 +23,7 @@ const (
 	skipLines = "Not inspected (2):\n  permission_denied  secret/skipped.env\n  too_large  secret/skipped.json"
 	totalLine = "check: FAIL · 2 violations (1 fail-on, 0 max-age, 0 world-readable, 1 not-inspected) · 1 finding · 2 not inspected"
 	withheld  = "Paths and key names are withheld"
-	noGoLine  = "no release binary is published yet; install Go 1.21+ before this step or pass `binary`"
+	noGoLine  = "this Action builds tokencensus from source; install Go 1.21+ before this step or pass `binary`"
 )
 
 // stubTokencensus stands in for the binary: it records its arguments, one

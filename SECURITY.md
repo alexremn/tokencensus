@@ -2,13 +2,12 @@
 
 ## Supported Versions
 
-tokencensus has no release yet. Security fixes go to the `main` branch.
+Security fixes go into the latest release only. Upgrade to it before you report.
 
 ## Reporting a Vulnerability
 
-Please report security issues **privately**, by email to `security@doneright.dev`,
-or through GitHub Security Advisories ("Report a vulnerability" on the
-repository's Security tab) where that is available.
+Please report security issues **privately**: through **Security → Report a
+vulnerability** on this repository, or by email to `security@doneright.dev`.
 
 Do **not** open a public issue for a vulnerability, and do not put a real
 credential in a report: a made-up value of the same shape is enough.
@@ -16,11 +15,8 @@ credential in a report: a made-up value of the same shape is enough.
 A secret value, or any part of one after its public type prefix, in any output of
 tokencensus is a vulnerability. Please report it as one.
 
-**Response SLA:**
-
-- Acknowledgement within **3 business days**.
-- Triage and initial assessment within **10 business days**.
-- Coordinated disclosure once a fix is available; we credit reporters who want it.
+You will get an answer within a week. A fix and an advisory follow once the problem is
+confirmed, with credit for reporters who want it.
 
 ## The Invariant
 
@@ -78,7 +74,6 @@ pass no `binary`, builds tokencensus from source, for which Go can download modu
 toolchain. It refuses a `path` or `sarif-file` that is relative or in the workspace and leaves it, as through a link. A SARIF file
 that it creates has mode `0600`; one that exists keeps its mode. The Action is tested by
 running its script in a container, and CI runs it on this repository with a prebuilt binary.
-The release workflow has not run yet.
 
 ## Its Output Is Sensitive
 

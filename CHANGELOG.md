@@ -1,0 +1,23 @@
+# Changelog
+
+What changed in each release.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-19
+
+First release.
+
+### Added
+
+- `scan`: an inventory of the logins of AI coding tools, the credentials of MCP servers,
+  `.env` files, cloud and package-registry credentials and, with `--ci`, workflows, GitLab CI
+  and runner configs. Each finding has a score with its reasons, and no part of the secret.
+  Output as text, JSON, Markdown and SARIF.
+- `triage`: a rotation checklist for an incident, one step per distinct credential.
+- `check`: a gate for CI that exits with 2 on a violation.
+- `scan --keyspan-export`: a hand-off to [keyspan](https://github.com/alexremn/keyspan).
+- A GitHub Action that scans a checkout, writes SARIF and shows only counts by default.
+
+[Unreleased]: https://github.com/alexremn/tokencensus/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/alexremn/tokencensus/releases/tag/v0.1.0

@@ -105,7 +105,7 @@ if [ -n "$TC_BINARY" ]; then
   fi
 else
   command -v go >/dev/null ||
-    fail "no release binary is published yet; install Go 1.21+ before this step or pass \`binary\`"
+    fail "this Action builds tokencensus from source; install Go 1.21+ before this step or pass \`binary\`"
   bin="$RUNNER_TEMP/tokencensus"
   # actions/setup-go exports GOTOOLCHAIN=local; auto lets Go fetch the version go.mod asks for.
   GOTOOLCHAIN=auto go build -C "$GITHUB_ACTION_PATH/.." -trimpath -o "$bin" ./cmd/tokencensus
