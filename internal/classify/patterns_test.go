@@ -67,6 +67,7 @@ func patternRows() []row {
 		pat("github-app-installation-token", "GitHub App installation token", "github", oauth, "ghs_", 1, "installation token: one hour, or the length of its job for a workflow's GITHUB_TOKEN", "ghs_", body(16, alnum, 36)),
 		pat("github-refresh-token", "GitHub App refresh token", "github", oauth, "ghr_", 3, mints, "ghr_", body(17, alnum, 76)),
 		pat("gitlab-runner-token", "GitLab runner authentication token", "gitlab", run, "glrt-", 4, "a runner token receives every job's secrets", "glrt-", body(18, urlSafe, 20)),
+		pat("gitlab-runner-token", "GitLab runner authentication token", "gitlab", run, "glrtr-", 4, "a runner token receives every job's secrets", "glrtr-", body(144, urlSafe, 20)),
 		pat("gitlab-runner-registration-token", "GitLab runner registration token", "gitlab", run, "GR1348941", 4, "registers new runners", "GR1348941", body(19, urlSafe, 20)),
 		pat("gitlab-ci-job-token", "GitLab CI/CD job token", "gitlab", run, "glcbt-", 1, "valid for one job", "glcbt-", body(20, urlSafe, 24)),
 		pat("gitlab-deploy-token", "GitLab deploy token", "gitlab", token, "gldt-", 3, "static deploy token", "gldt-", body(21, urlSafe, 20)),
@@ -82,6 +83,7 @@ func patternRows() []row {
 		pat("pypi-token", "PyPI upload token", "pypi", token, "pypi-", 4, "can publish packages", "pypi-", "AgEIcHlw"+"aS5vcmc"+body(31, urlSafe, 120)),
 		pat("slack-token", "Slack token", "slack", api, "xox", 3, "workspace token", "xoxb-", body(32, digits, 12)+"-"+body(32, alnum, 24)),
 		pat("stripe-live-key", "Stripe live key", "stripe", api, "sk_live_", 4, "live payment key", "sk_live_", body(34, alnum, 24)),
+		pat("stripe-live-key", "Stripe live key", "stripe", api, "rk_live_", 4, "live payment key", "rk_live_", body(145, alnum, 24)),
 		pem,
 		pat("jwt", "JSON Web Token", "unknown", oauth, "eyJ", 2, "bearer token (JWT)", "eyJ", body(35, urlSafe, 30)+".eyJ"+body(36, urlSafe, 60)+"."+body(37, urlSafe, 43)),
 	}
@@ -94,9 +96,12 @@ func withoutFingerprint(tok classify.Token) string {
 }
 
 func TestEveryPatternRowIsRecognisedInEveryWrapping(t *testing.T) {
-	rows := patternRows()
-	if len(rows) != 35 {
-		t.Fatalf("%d rows, the design has 35", len(rows))
+	rows, rules := patternRows(), map[string]bool{}
+	for _, r := range rows {
+		rules[r.want.Rule] = true
+	}
+	if len(rules) != 35 { // the README names this number
+		t.Fatalf("%d kinds of token, want 35", len(rules))
 	}
 	wrappings := map[string]func(string) string{
 		"bare":          func(v string) string { return v },
@@ -131,8 +136,8 @@ func TestNoTokenHoldsAnyPartOfTheSecret(t *testing.T) {
 
 func TestDisplayedPrefixIsTheTableConstantNotTheInput(t *testing.T) {
 	for _, tc := range []struct{ name, lead, want string }{
-		{"stripe restricted key", "rk_live_", "sk_live_"},
-		{"gitlab runner registration variant", "glrtr-", "glrt-"},
+		{"stripe restricted key", "rk_live_", "rk_live_"},
+		{"gitlab runner registration variant", "glrtr-", "glrtr-"},
 		{"slack user token", "xoxp-", "xox"},
 		{"unknown anthropic type", "sk-ant-sid01-", "sk-ant-"},
 	} {

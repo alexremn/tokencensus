@@ -9,6 +9,8 @@ What changed in each release.
 - GitHub App installation tokens and the `GITHUB_TOKEN` of Actions are found in their new form,
   `ghs_APPID_JWT`, and scored like the old one. Before, they were missed in workflows, comments and
   example files, and scored as a secret of unknown type under a key name.
+- Restricted Stripe keys and the second form of GitLab runner tokens are shown with their own prefix,
+  `rk_live_` and `glrtr-`, not with `sk_live_` and `glrt-`.
 
 ## [0.1.0] - 2026-12-19
 

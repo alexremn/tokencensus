@@ -57,6 +57,7 @@ var shapes = []shape{
 	{"github-app-installation-token", "ghs_", "1234567_eyJ" + "hbGciOiJSUzI1NiJ9.eyJ" + "pc3MiOi", urlSafe, 200}, // the signature is added by tokenOf
 	{"github-refresh-token", "ghr_", "", alnum, 76},
 	{"gitlab-runner-token", "glrt-", "", urlSafe, 20},
+	{"gitlab-runner-token", "glrtr-", "", urlSafe, 20},
 	{"gitlab-runner-registration-token", "GR1348941", "", urlSafe, 20},
 	{"gitlab-ci-job-token", "glcbt-", "", urlSafe, 24},
 	{"gitlab-deploy-token", "gldt-", "", urlSafe, 20},
@@ -72,6 +73,7 @@ var shapes = []shape{
 	{"pypi-token", "pypi-", "AgEIcHlw" + "aS5vcmc", urlSafe, 120},
 	{"slack-token", "xox", "b-", alnum, 40},
 	{"stripe-live-key", "sk_live_", "", alnum, 24},
+	{"stripe-live-key", "rk_live_", "", alnum, 24},
 	{"private-key", "-----BEGIN", "", base64Al, 512}, // the PEM lines are added by privateKey
 	{"jwt", "eyJ", "", urlSafe, 0},                   // built by jwt
 }
