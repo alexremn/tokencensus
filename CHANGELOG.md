@@ -4,6 +4,8 @@ What changed in each release.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
 ### Changed
 
 - **The Action has another path: `alexremn/tokencensus` instead of `alexremn/tokencensus/action`.**
@@ -54,5 +56,6 @@ First release.
 - `scan --keyspan-export`: a hand-off to [keyspan](https://github.com/alexremn/keyspan).
 - A GitHub Action that scans a checkout, writes SARIF and shows only counts by default.
 
-[Unreleased]: https://github.com/alexremn/tokencensus/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/alexremn/tokencensus/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/alexremn/tokencensus/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/alexremn/tokencensus/releases/tag/v0.1.0

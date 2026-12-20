@@ -4,8 +4,8 @@
 # .github/workflows/tokencensus.yml of the repository to scan.
 #
 # The Action builds tokencensus from its own source at the ref you name. A tag can
-# be moved: to pin exactly what you reviewed, use its full commit SHA. Replace
-# VERSION with either; it must be newer than v0.1.0, where the Action has another path.
+# be moved: to pin exactly what you reviewed, use its full commit SHA. In v0.1.0
+# the Action has another path.
 name: tokencensus
 
 on:
@@ -30,7 +30,7 @@ jobs:
           go-version: stable
           cache: false
       - id: census
-        uses: alexremn/tokencensus@VERSION
+        uses: alexremn/tokencensus@v0.2.0
         with:
           fail-on: high
           # counts keeps paths and key names out of the log and the step summary,
