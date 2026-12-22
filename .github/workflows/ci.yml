@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 name: ci
-# release.yml runs the same gate on every tag.
+# Not on pushes to main: a pull request must be up to date with main and pass before
+# it is merged. release.yml runs the same gate on every tag.
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -12,7 +11,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # every commit on main gets a result
+  cancel-in-progress: true
 
 jobs:
   check:
