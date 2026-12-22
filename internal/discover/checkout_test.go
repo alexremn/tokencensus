@@ -87,13 +87,22 @@ func TestACheckoutThatRefusesForksIsNotACheckoutOfThePullRequest(t *testing.T) {
 	// It compares the repository with that of the fork. The author can have another one, with a branch of the same name.
 	for name, repository := range map[string]string{
 		"head.repo.owner": "${{ github.event.pull_request.head.repo.owner.login }}/app", "user": "${{ github.event.pull_request.user.login }}/app",
+		"a longer name": "${{ github.event.pull_request.head.repo.owner.login }}/${{ github.event.pull_request.head.repo.name }}-tools",
+		"an output":     "${{ steps.pr.outputs.repository }}", "a function": "${{ format('{0}/app', github.event.pull_request.head.user.login) }}",
+		"a choice": "${{ inputs.fork || github.repository }}",
 	} {
 		cases["a repository by "+name] = workflowCase{step("v7", "repository: \""+repository+"\", ref: \"${{ github.head_ref }}\""), critical}
+		cases["a repository by "+name+" with a branch or a refused ref"] = workflowCase{
+			step("v7", "repository: \""+repository+"\", ref: \"${{ github.head_ref || github.event.pull_request.head.sha }}\""), critical,
+		}
+		cases["a repository by "+name+" with a refused ref or none"] = workflowCase{
+			step("v7", "repository: \""+repository+"\", ref: \"${{ github.event.pull_request.head.sha || github.sha }}\""), "",
+		}
 		cases["a repository by "+name+" with a refused ref"] = workflowCase{step("v7", "repository: \""+repository+"\", "+fork), ""}
 	}
 	const pull = "github.event.pull_request."
 	for _, repository := range []string{
-		"${{ github.repository }}", "${{ " + pull + "base.repo.full_name }}", "${{ github.event.repository.full_name }}", "${{ github.repository_owner }}/tools",
+		"${{ github.repository }}", "${{ " + pull + "base.repo.full_name }}", "${{ github.event.repository.full_name }}", "${{ github.repository_owner }}/tools", "acme/tools", "acme/${{ matrix.repository }}",
 		"${{ " + pull + "head.repo.full_name || github.repository }}", "${{ " + pull + "head.repo.owner.login }}/${{ " + pull + "head.repo.name }}",
 	} {
 		cases["not another repository: "+repository] = workflowCase{step("v7", "repository: \""+repository+"\", ref: \"${{ github.head_ref }}\""), ""}

@@ -128,13 +128,18 @@ var (
 	shellComment = regexp.MustCompile(`(?m)^[ \t]*#.*$`)
 	headRef      = regexp.MustCompile(`github\.event\.pull_request\.head\.|github\.head_ref|merge_commit_sha|refs/pull/`)
 
-	// actions/checkout refuses these refs, and the fork by its full name with any
-	// ref. It does not know another repository of the same author.
-	refusedRef = regexp.MustCompile(`github\.event\.pull_request\.head\.sha|merge_commit_sha|refs/pull/`)
-	authorName = regexp.MustCompile(`github\.(event\.pull_request\.(head\.repo\.owner|head\.user|user)\.login|event\.sender\.login|(triggering_)?actor\b)`)
-	forkName   = regexp.MustCompile(`\.pull_request\.head\.(repo\.owner|user)\.login\s*\}\}/\$\{\{\s*github\.event\.pull_request\.head\.repo\.name\s*\}\}`)
-	// pullNumber is empty on an event that is not of a pull request.
-	pullNumber = regexp.MustCompile(`\$\{\{\s*github\.event\.(pull_request\.)?number\s*\}\}`)
+	// actions/checkout refuses these refs, whatever the repository is.
+	refusedRef = regexp.MustCompile(`^\$\{\{\s*github\.event\.pull_request\.(?:head\.sha|merge_commit_sha)\s*(?:\|\|\s*github\.(?:sha|ref)\s*)?\}\}$|^refs/pull/`)
+	// With another ref it refuses only the fork by its full name, and not another
+	// repository of the same author. These are the fork, or a repository that the
+	// author cannot choose: none given, the base, or one of a fixed owner.
+	safeRepository = regexp.MustCompile(`^(?:` +
+		`|\$\{\{\s*github\.(?:repository|event\.repository\.full_name|event\.pull_request\.base\.repo\.full_name)\s*\}\}` +
+		`|\$\{\{\s*github\.event\.pull_request\.head\.repo\.full_name\s*(?:\|\|\s*github\.repository\s*)?\}\}` +
+		`|\$\{\{\s*github\.event\.pull_request\.head\.(?:repo\.owner|user)\.login\s*\}\}/\$\{\{\s*github\.event\.pull_request\.head\.repo\.name\s*\}\}` +
+		`|(?:[a-z0-9_.-]+|\$\{\{\s*github\.repository_owner\s*\}\})/.+)$`)
+	// pullNumber is a ref that is empty on an event that is not of a pull request.
+	pullNumber = regexp.MustCompile(`^refs/pull/\$\{\{\s*github\.event\.(?:pull_request\.)?number\s*\}\}/(?:head|merge)$`)
 )
 
 // checksOutHead reports whether a job gets the code of a pull request.
@@ -152,12 +157,12 @@ func checksOutHead(job *node, otherEvent bool) bool {
 			continue
 		}
 		with := step.get("with")
-		ref, repository := strings.ToLower(input(with, "ref")), strings.ToLower(input(with, "repository"))
+		ref, repository := strings.ToLower(strings.TrimSpace(input(with, "ref"))), strings.ToLower(strings.TrimSpace(input(with, "repository")))
 		if !headRef.MatchString(ref) && !headRef.MatchString(repository) {
 			continue
 		}
 		optOut := strings.ToLower(strings.TrimSpace(input(with, "allow-unsafe-pr-checkout"))) // can be an expression
-		isOtherFork := authorName.MatchString(repository) && !forkName.MatchString(repository) && !refusedRef.MatchString(ref)
+		isOtherFork := !refusedRef.MatchString(ref) && !safeRepository.MatchString(repository)
 		isUnguarded := otherEvent && strings.Contains(ref, "refs/pull/") && !pullNumber.MatchString(ref)
 		isOptedOut := optOut != "" && optOut != "false"
 		if isOptedOut || isUnguarded || isOtherFork || !refusesForks(version, uses.comment) {

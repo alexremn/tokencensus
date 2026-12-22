@@ -193,7 +193,7 @@ Since June 2026 `actions/checkout`
 in such a job. A checkout by v7 or later, by 2.8, 3.7, 4.4, 5.1, 6.1 or later, or by a tag such as `v4` is
 therefore not flagged, unless
 - it sets `allow-unsafe-pr-checkout`,
-- it builds the name of the `repository` from the name of the author, or
+- its `repository` is an expression that can name another repository of the author, or
 - it takes `refs/pull/...` with a number from elsewhere than the pull request, and the workflow also runs on
   `issue_comment`, `workflow_dispatch`, `repository_dispatch` or `workflow_call`, where nothing is refused.
 
