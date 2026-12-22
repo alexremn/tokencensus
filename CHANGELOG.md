@@ -4,6 +4,8 @@ What changed in each release.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
 These changes find more. A `check` that passed can fail now.
 
 ### Added
@@ -85,6 +87,7 @@ First release.
 - `scan --keyspan-export`: a hand-off to [keyspan](https://github.com/alexremn/keyspan).
 - A GitHub Action that scans a checkout, writes SARIF and shows only counts by default.
 
-[Unreleased]: https://github.com/alexremn/tokencensus/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/alexremn/tokencensus/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/alexremn/tokencensus/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/alexremn/tokencensus/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/alexremn/tokencensus/releases/tag/v0.1.0
