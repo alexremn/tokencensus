@@ -4,19 +4,21 @@ What changed in each release.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
 ### Added
 
 - An ignore file. `.tokencensus-ignore.yml` in the root of a repository names findings that are accepted, each by its rule,
   path and key and with a reason. `scan` and `check` leave them out and say how many there were, and `scan -o json` lists
   them in `ignored`. An entry accepts one finding at one place, with no wildcards. Entries without effect are listed. A file
-  with a mistake accepts nothing and fails `check`. `triage` does not apply the file. `--no-ignore`, or `ignore: false` in the Action, turns it off.
+  with a mistake accepts nothing and fails `check`. `triage` does not apply the file. `--no-ignore`, or `ignore: false` in
+  the Action, turns it off.
 - In JSON, a scan also has `summary.ignored` and `unused_ignores`, and a skipped path can have a `line`.
 
 ### Changed
 
 - `gha-prt-secrets` and `gha-self-hosted-pr` have another rule for each degree of risk, so that accepting a small risk does not
-  accept a large one.
-  A `pull_request_target` job that checks out the pull request is `gha-prt-checkout`, no longer `gha-prt-secrets`. A runner is
+  accept a large one. A `pull_request_target` job that checks out the pull request is `gha-prt-checkout`, no longer `gha-prt-secrets`. A runner is
   `gha-self-hosted-pr` or, with `pull_request_target`, `gha-self-hosted-prt`; when it is not certain to be self-hosted, it is
   `gha-custom-runner-pr` or `gha-custom-runner-prt`. The scores are the same. Code scanning closes the alerts of the old rules and
   opens new ones.
@@ -104,7 +106,8 @@ First release.
 - `scan --keyspan-export`: a hand-off to [keyspan](https://github.com/alexremn/keyspan).
 - A GitHub Action that scans a checkout, writes SARIF and shows only counts by default.
 
-[Unreleased]: https://github.com/alexremn/tokencensus/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/alexremn/tokencensus/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/alexremn/tokencensus/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/alexremn/tokencensus/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/alexremn/tokencensus/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/alexremn/tokencensus/releases/tag/v0.1.0

@@ -25,12 +25,12 @@ jobs:
           mkdir -p clean risky/.github/workflows
           echo 'MODE=test' >clean/.env
           printf 'on: push\npermissions: write-all\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: make\n' >risky/.github/workflows/ci.yml
-      - uses: alexremn/tokencensus@v0.3.0
+      - uses: alexremn/tokencensus@v0.4.0
         with:
           path: clean
       - id: risky
         continue-on-error: true
-        uses: alexremn/tokencensus@v0.3.0
+        uses: alexremn/tokencensus@v0.4.0
         with:
           path: risky
           fail-on: medium
