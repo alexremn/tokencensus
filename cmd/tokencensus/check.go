@@ -21,6 +21,7 @@ func newCheckCmd(e env) *cobra.Command {
 		Args:  noArguments,
 	}
 	sources := addSourceFlags(cmd)
+	addIgnoreFlag(cmd, sources)
 	cmd.Flags().StringVar(&failOn, "fail-on", "high", "lowest `severity` that fails: critical, high or medium")
 	cmd.Flags().IntVar(&policy.MaxAgeDays, "max-age", 0, "fail on credentials older than this many `days`; 0 is no limit")
 	cmd.Flags().BoolVar(&policy.FailWorldReadable, "fail-world-readable", false, "fail on credential files that every user can read")

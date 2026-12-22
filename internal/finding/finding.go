@@ -109,6 +109,7 @@ type Finding struct {
 	Expires     time.Time // zero = unknown
 	Issued      time.Time // zero = unknown
 	Scopes      []string  // sanitised JWT / companion scopes
+	Ignored     string    // why the ignore file of the repository accepts it, passed through classify.Label; "" when it does not
 
 	// Set by score.Apply.
 	Reuse    int      // files of the same scope in this run that hold the same Fingerprint (credentials only; 1 = unique)
@@ -127,15 +128,23 @@ const (
 	SkipParse        SkipReason = "parse_error"
 	SkipRead         SkipReason = "read_error"
 	SkipWalkLimit    SkipReason = "walk_limit"
-	SkipSymlink      SkipReason = "symlink"       // repo scope: the path leaves the repository through a symbolic link
-	SkipFindingLimit SkipReason = "finding_limit" // more findings than the cap of a file or a root
+	SkipSymlink      SkipReason = "symlink"         // repo scope: the path leaves the repository through a symbolic link
+	SkipFindingLimit SkipReason = "finding_limit"   // more findings than the cap of a file or a root
+	SkipBadIgnore    SkipReason = "bad_ignore_file" // the ignore file has an entry that is not valid, so none of them counts
 )
 
 // Skip is a path that exists but was not inspected, or not fully.
 type Skip struct {
 	Path   string // display path, passed through classify.Clean
+	Line   int    // 1-based; 0 when the reason is not about one line
 	Reason SkipReason
 	Scope  Scope // of the root the path belongs to
+}
+
+// Place is a line of a file.
+type Place struct {
+	Path string // display path, passed through classify.Clean
+	Line int    // 1-based
 }
 
 // Blocks reports whether the skip stops `check` from passing: content of a
@@ -154,7 +163,9 @@ type Report struct {
 	Generated time.Time
 	Roots     []Root
 	Findings  []Finding // scored; sorted by Severity desc, Path, Line, Key, Rule
+	Ignored   []Finding // the same, those that an ignore file accepts
 	Skipped   []Skip    // sorted by Path, Reason
+	Unmatched []Place   // entries of ignore files that match no finding, in the order of the files
 }
 
 // Since is a credential's state relative to the start of an incident window.

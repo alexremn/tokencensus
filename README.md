@@ -155,6 +155,34 @@ check: FAIL · 10 violations (10 fail-on, 0 max-age, 0 world-readable, 0 not-ins
 
 `scan` and `triage` exit with 0 whatever they find, and list what was not inspected.
 
+### Ignoring a finding
+
+A harmless finding in a repository, such as a test value, can be accepted. Name it in `.tokencensus-ignore.yml` in
+the root of the repository:
+
+```yaml
+- rule: generic-secret
+  path: .env.test
+  key: JWT_SECRET
+  reason: test value, used nowhere
+```
+
+- Copy `rule` and `key` as `scan -o json` shows them. Leave `key` out when the finding has none. `path` starts at the
+  root of the repository. `reason` is required.
+- All three must match exactly; there are no wildcards. One entry accepts one finding: when the same rule, path and
+  key occur twice, write two entries.
+- **An entry accepts a place, not a value.** Another value of the same kind in the same place is accepted too. A token of
+  a known kind has a rule of its own, so a real `ghp_...` behind `JWT_SECRET` is reported again.
+- `scan` and `check` say how many findings were ignored, and `scan -o json` lists them with their reasons. They are
+  neither in SARIF nor in the keyspan export. With `--ci`, entries that match nothing are listed, so that you can remove them.
+- A file with a mistake accepts nothing and makes `check` fail, with the line of the mistake.
+- The file has no effect on the home directory or on another repository. `triage` does not apply it: in an incident,
+  an accepted place can hold what leaked.
+- `--no-ignore` turns it off for `scan` and `check`, and the input `ignore: false` for the Action.
+
+Whoever can change this file can hide a finding from the gate, so review it like a workflow, for example with an entry in
+`CODEOWNERS`. When you scan a repository that you do not trust, use `--no-ignore`.
+
 `tokencensus version` prints the version.
 
 ## What is read
@@ -258,6 +286,7 @@ a path, so a workflow that has the old one needs an edit by hand.
 | `ci` | `true` | read workflows, GitLab CI and runner configs |
 | `home` | `false` | also scan the runner user's home directory, for self-hosted runners |
 | `providers` | | as `--providers` |
+| `ignore` | `true` | apply [`.tokencensus-ignore.yml`](#ignoring-a-finding) |
 | `fail-on` | `high` | as `--fail-on`; empty turns the gate off |
 | `max-age`, `fail-world-readable` | off | as the flags of `check` |
 | `summary` | `counts` | `counts`, `full` or `none` |
@@ -308,8 +337,9 @@ is refused.
   only tokens that carry their date.
 
 **Reported, but harmless.** Test values in a committed file, such as `JWT_SECRET=test-secret` in
-`.env.test`, look like weak real secrets: they score HIGH and fail `check`. There is no ignore list.
-Write a value that contains `example`, end the file name in `.example`, or refer to a variable.
+`.env.test`, look like weak real secrets: they score HIGH and fail `check`.
+Write a value that contains `example`, end the file name in `.example`, refer to a variable, or
+[ignore the finding](#ignoring-a-finding).
 Placeholders with digits or mixed case (`changeme123`) and settings (`SHOW_PASSWORD=disabled`) are reported
 too. A file's mode is its own: a `0644` file in a `0700` directory counts as readable by everyone.
 

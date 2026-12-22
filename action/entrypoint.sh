@@ -46,6 +46,7 @@ fi
 # --- inputs ---------------------------------------------------------------
 require_bool ci "$TC_CI"
 require_bool home "$TC_HOME"
+require_bool ignore "$TC_IGNORE"
 require_bool fail-world-readable "$TC_FAIL_WORLD_READABLE"
 case "$TC_SUMMARY" in
   counts | full | none) ;;
@@ -142,6 +143,7 @@ source_args=(--repo "$TC_PATH")
 if [ "$TC_HOME" != true ]; then source_args=(--no-home "${source_args[@]}"); fi
 if [ "$TC_CI" = true ]; then source_args+=(--ci); fi
 if [ -n "$TC_PROVIDERS" ]; then source_args+=(--providers "$TC_PROVIDERS"); fi
+if [ "$TC_IGNORE" = false ]; then source_args+=(--no-ignore); fi
 
 gate_args=(--fail-on "$TC_FAIL_ON")
 if [ -n "$TC_MAX_AGE" ]; then gate_args+=(--max-age "$TC_MAX_AGE"); fi

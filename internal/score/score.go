@@ -167,6 +167,12 @@ func FilterProviders(fs []finding.Finding, providers []string) []finding.Finding
 	return filter(fs, func(f finding.Finding) bool { return slices.Contains(providers, f.Provider) })
 }
 
+// SplitIgnored returns the findings that no ignore file accepts, and the others.
+func SplitIgnored(fs []finding.Finding) (open, ignored []finding.Finding) {
+	return filter(fs, func(f finding.Finding) bool { return f.Ignored == "" }),
+		filter(fs, func(f finding.Finding) bool { return f.Ignored != "" })
+}
+
 func filter(fs []finding.Finding, keep func(finding.Finding) bool) []finding.Finding {
 	var kept []finding.Finding
 	for _, f := range fs {

@@ -15,13 +15,15 @@ import (
 )
 
 type scanJSON struct {
-	Schema    string        `json:"schema"` // "tokencensus.scan/v1"
-	Version   string        `json:"version"`
-	Generated string        `json:"generated_at"`
-	Roots     []rootJSON    `json:"roots"`
-	Summary   summaryJSON   `json:"summary"`
-	Findings  []findingJSON `json:"findings"`
-	Skipped   []skipJSON    `json:"skipped"`
+	Schema    string          `json:"schema"` // "tokencensus.scan/v1"
+	Version   string          `json:"version"`
+	Generated string          `json:"generated_at"`
+	Roots     []rootJSON      `json:"roots"`
+	Summary   scanSummaryJSON `json:"summary"`
+	Findings  []findingJSON   `json:"findings"`
+	Ignored   []ignoredJSON   `json:"ignored"` // accepted by the ignore file of a repository
+	Skipped   []skipJSON      `json:"skipped"`
+	Unmatched []placeJSON     `json:"unmatched_ignores"` // entries of ignore files that match no finding; only with --ci
 }
 
 type rootJSON struct {
@@ -37,8 +39,25 @@ type summaryJSON struct {
 	Total    int `json:"total"`
 }
 
+// scanSummaryJSON does not count the ignored findings in its other fields.
+type scanSummaryJSON struct {
+	summaryJSON
+	Ignored int `json:"ignored"`
+}
+
+type ignoredJSON struct {
+	findingJSON
+	Reason string `json:"ignore_reason"`
+}
+
+type placeJSON struct {
+	Path string `json:"path"`
+	Line int    `json:"line"`
+}
+
 type skipJSON struct {
 	Path   string `json:"path"`
+	Line   int    `json:"line,omitempty"`
 	Reason string `json:"reason"`
 	Scope  string `json:"scope"` // home | repo
 }
@@ -97,14 +116,24 @@ type stepJSON struct {
 // JSON writes a scan as a tokencensus.scan/v1 document.
 func JSON(w io.Writer, r finding.Report) error {
 	critical, high, medium, low := finding.Counts(r.Findings)
+	ignored := make([]ignoredJSON, len(r.Ignored))
+	for i, f := range r.Ignored {
+		ignored[i] = ignoredJSON{jsonFinding(f, r.Generated), f.Ignored}
+	}
+	unmatched := make([]placeJSON, len(r.Unmatched))
+	for i, entry := range r.Unmatched {
+		unmatched[i] = placeJSON(entry)
+	}
 	return writeJSON(w, scanJSON{
 		Schema:    "tokencensus.scan/v1",
 		Version:   r.Version,
 		Generated: timestamp(r.Generated),
 		Roots:     jsonRoots(r.Roots),
-		Summary:   summaryJSON{critical, high, medium, low, len(r.Findings)},
+		Summary:   scanSummaryJSON{summaryJSON{critical, high, medium, low, len(r.Findings)}, len(r.Ignored)},
 		Findings:  jsonFindings(r.Findings, r.Generated),
+		Ignored:   ignored,
 		Skipped:   jsonSkips(r.Skipped),
+		Unmatched: unmatched,
 	})
 }
 
@@ -148,7 +177,7 @@ func jsonRoots(roots []finding.Root) []rootJSON {
 func jsonSkips(skips []finding.Skip) []skipJSON {
 	out := make([]skipJSON, len(skips))
 	for i, skip := range skips {
-		out[i] = skipJSON{Path: skip.Path, Reason: string(skip.Reason), Scope: string(skip.Scope)}
+		out[i] = skipJSON{Path: skip.Path, Line: skip.Line, Reason: string(skip.Reason), Scope: string(skip.Scope)}
 	}
 	return out
 }

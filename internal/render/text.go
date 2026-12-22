@@ -59,11 +59,30 @@ func orNone(s string) string {
 	return s
 }
 
-func location(f finding.Finding) string {
-	if f.Line == 0 {
-		return f.Path
+func location(f finding.Finding) string { return atLine(f.Path, f.Line) }
+
+func atLine(path string, line int) string {
+	if line == 0 {
+		return path
 	}
-	return f.Path + ":" + strconv.Itoa(f.Line)
+	return path + ":" + strconv.Itoa(line)
+}
+
+// emptyScan starts the sentence of a scan without findings.
+func emptyScan(r finding.Report) string {
+	if len(r.Ignored) > 0 {
+		return "Only ignored credentials found in: "
+	}
+	return "No credentials found in: "
+}
+
+// totals is "2 findings", and how many more were ignored.
+func totals(r finding.Report) string {
+	s := count(len(r.Findings), "finding")
+	if n := len(r.Ignored); n > 0 {
+		s += fmt.Sprintf(" · %d ignored", n)
+	}
+	return s
 }
 
 // prefix marks the safe prefix as the start of something longer.

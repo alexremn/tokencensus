@@ -33,6 +33,7 @@ type Options struct {
 	Home      string // absolute home directory; "" skips the home scanners
 	Repos     []Repo
 	CI        bool // also read workflows, GitLab CI and runner configs
+	NoIgnore  bool // do not apply the ignore files of the repositories
 	Inspector *classify.Inspector
 }
 
@@ -41,6 +42,9 @@ type Result struct {
 	Roots    []finding.Root
 	Findings []finding.Finding // sorted by Path, Line, Key, Rule
 	Skipped  []finding.Skip    // sorted by Path, Reason
+	// Unmatched are the entries of ignore files that match no finding. It is
+	// empty without CI, because an entry for a workflow cannot match then.
+	Unmatched []finding.Place
 }
 
 // scan is the state of one run.
@@ -48,6 +52,7 @@ type scan struct {
 	inspector *classify.Inspector
 	found     []located
 	skipped   []finding.Skip
+	unmatched []finding.Place      // entries of ignore files
 	seen      map[fileKey][]*visit // files already read
 	current   *file                // the file that a scanner reads now
 	inRoot    int                  // findings in the root that is being scanned, with those over the limit
@@ -96,10 +101,10 @@ func Scan(o Options) Result {
 	s := &scan{inspector: o.Inspector, seen: map[fileKey][]*visit{}}
 	var res Result
 	if o.Home != "" {
-		res.Roots = append(res.Roots, s.scanRoot(root{scope: finding.ScopeHome, dir: o.Home, label: "~"}, o.CI))
+		res.Roots = append(res.Roots, s.scanRoot(root{scope: finding.ScopeHome, dir: o.Home, label: "~"}, o))
 	}
 	for _, r := range o.Repos {
-		res.Roots = append(res.Roots, s.scanRoot(root{scope: finding.ScopeRepo, dir: realPath(r.Dir), label: r.Label}, o.CI))
+		res.Roots = append(res.Roots, s.scanRoot(root{scope: finding.ScopeRepo, dir: realPath(r.Dir), label: r.Label}, o))
 	}
 	setGitStates(s.found)
 	slices.SortStableFunc(s.found, func(a, b located) int {
@@ -114,16 +119,19 @@ func Scan(o Options) Result {
 		return cmp.Or(cmp.Compare(a.Path, b.Path), cmp.Compare(a.Reason, b.Reason))
 	})
 	res.Skipped = slices.Compact(s.skipped)
+	if o.CI {
+		res.Unmatched = s.unmatched
+	}
 	return res
 }
 
-func (s *scan) scanRoot(r root, ci bool) finding.Root {
+func (s *scan) scanRoot(r root, o Options) finding.Root {
 	s.inRoot, s.skips, s.followed = 0, 0, 0
 	listed := finding.Root{Scope: r.scope, Label: classify.Clean(r.label)}
 	all := source{scan: s, root: r}
 	if r.scope == finding.ScopeHome {
 		all.files = all.list(".")
-		all.run(ci)
+		all.run(o.CI)
 		return listed
 	}
 	inside, err := os.OpenRoot(r.dir)
@@ -135,12 +143,16 @@ func (s *scan) scanRoot(r root, ci bool) finding.Root {
 	}
 	defer func() { _ = inside.Close() }()
 	all.inside, all.links = inside, map[string]bool{}
+	first := len(s.found)
+	all.tool, all.group = "tokencensus", finding.GroupLocal
+	ignores := all.readIgnores(!o.NoIgnore)
 	all.files = all.walkRepo()
-	all.run(ci)
+	all.run(o.CI)
 	// Links come last: a file that has a reader of its own must be read by that
 	// one, not by the reader that the name of a link selects.
 	all.linksOnly = true
-	all.run(ci)
+	all.run(o.CI)
+	s.unmatched = append(s.unmatched, all.accept(ignores, s.found[first:])...)
 	return listed
 }
 
@@ -177,12 +189,16 @@ func (r root) display(rel string) string {
 // skip lists a path that was not inspected. The first one over the limit stands
 // for the rest.
 func (s *source) skip(rel string, reason finding.SkipReason) {
+	s.skipAt(rel, 0, reason)
+}
+
+func (s *source) skipAt(rel string, line int, reason finding.SkipReason) {
 	if s.skips++; s.skips > maxRootSkips+1 {
 		return
 	} else if s.skips == maxRootSkips+1 {
-		rel, reason = ".", finding.SkipFindingLimit
+		rel, line, reason = ".", 0, finding.SkipFindingLimit
 	}
-	s.skipped = append(s.skipped, finding.Skip{Path: s.display(rel), Reason: reason, Scope: s.scope})
+	s.skipped = append(s.skipped, finding.Skip{Path: s.display(rel), Line: line, Reason: reason, Scope: s.scope})
 }
 
 // file is one file that was read, and what its place says about its values.

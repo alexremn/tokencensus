@@ -52,14 +52,25 @@ func Markdown(w io.Writer, r finding.Report) error {
 	} else if n > 1 {
 		fmt.Fprintf(&b, "%d paths were not inspected.\n\n", n)
 	}
+	if n := len(r.Ignored); n == 1 {
+		b.WriteString("1 finding was ignored.\n\n")
+	} else if n > 1 {
+		fmt.Fprintf(&b, "%d findings were ignored.\n\n", n)
+	}
 	b.WriteString(detailsMarker + "\n\n")
 
 	if len(r.Findings) == 0 {
-		b.WriteString("No credentials found in: " + rootList(r.Roots, mdCode) + "\n")
+		b.WriteString(emptyScan(r) + rootList(r.Roots, mdCode) + "\n")
 	} else {
 		mdFindings(&b, r)
 	}
 	mdSkipped(&b, r.Skipped)
+	if len(r.Unmatched) > 0 {
+		b.WriteString("\n## Ignore entries that match nothing\n\n")
+		for _, entry := range r.Unmatched {
+			b.WriteString("- " + mdCode(atLine(entry.Path, entry.Line)) + "\n")
+		}
+	}
 	return write(w, b.String())
 }
 
@@ -82,7 +93,7 @@ func mdSkipped(b *strings.Builder, skips []finding.Skip) {
 	}
 	b.WriteString("\n## Not inspected\n\n")
 	for _, skip := range skips {
-		b.WriteString("- " + string(skip.Reason) + ": " + mdCode(skip.Path) + "\n")
+		b.WriteString("- " + string(skip.Reason) + ": " + mdCode(atLine(skip.Path, skip.Line)) + "\n")
 	}
 }
 

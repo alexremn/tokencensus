@@ -60,6 +60,8 @@ error message, an exported file or a test artifact. This is how it is enforced:
   to, which can be outside the repository, as for a linked work tree.
 - **A repository is not trusted.** Any other link in it that leads out is never opened, and the
   report does not say whether its target exists. Links in the home directory are followed.
+- Of the texts in a repository's `.tokencensus-ignore.yml`, only the reason of an entry that matches is shown, in
+  JSON, after the same cleaning as a key name.
 - It writes to stdout, to stderr and, only with `--keyspan-export`, to the file you name. The
   export is written to a temporary file in the same directory, with mode `0600`, and renamed
   over the final name. It is refused when that name is a link or another special file, or when
@@ -93,6 +95,10 @@ uploads it.
   core dump or swap can read them, and can usually read the files as well.
 - **The comment behind a commit is trusted.** `actions/checkout@<commit> # v7.0.1` is taken for that
   version. Whoever may change a workflow can write a comment that hides a checkout of a fork.
+- **The ignore file is the repository's.** Whoever may change `.tokencensus-ignore.yml` can keep a finding out of the
+  gate, also in the pull request that adds the credential. `scan` and `check` show how many findings were ignored.
+  An entry names a place, so it also accepts a later value of the same kind there. `--no-ignore`, or `ignore: false` in the
+  Action, turns the file off. A secret of unknown shape that is written in a reason can be shown.
 - **Fingerprints are per run.** Equal fingerprints mean equal values within one report.
   They cannot be compared between two reports.
 - **There is a window between checking a file and opening it.** tokencensus refuses

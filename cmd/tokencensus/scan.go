@@ -17,6 +17,7 @@ func newScanCmd(e env) *cobra.Command {
 		Args:  noArguments,
 	}
 	sources := addSourceFlags(cmd)
+	addIgnoreFlag(cmd, sources)
 	cmd.Flags().StringVarP(&output, "output", "o", "human", "output `format`: human, json, markdown or sarif")
 	cmd.Flags().StringVar(&export, "keyspan-export", "", "also write the credentials to `file`, for \"keyspan ingest gitleaks\"")
 	cmd.RunE = func(*cobra.Command, []string) error {

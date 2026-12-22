@@ -17,7 +17,8 @@
     "high": 4,
     "medium": 6,
     "low": 1,
-    "total": 17
+    "total": 17,
+    "ignored": 0
   },
   "findings": [
     {
@@ -492,11 +493,13 @@
       "git": "none"
     }
   ],
+  "ignored": [],
   "skipped": [
     {
       "path": "repo/ops/.env",
       "reason": "symlink",
       "scope": "repo"
     }
-  ]
+  ],
+  "unmatched_ignores": []
 }

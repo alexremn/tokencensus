@@ -86,6 +86,7 @@ type sourceFlags struct {
 	noHome    bool
 	repos     []string
 	ci        bool
+	noIgnore  bool
 	providers []string
 }
 
@@ -100,10 +101,16 @@ func addSourceFlags(cmd *cobra.Command) *sourceFlags {
 	return f
 }
 
+// addIgnoreFlag is for the commands that apply the ignore files. triage does not:
+// in an incident, a place that was accepted before can hold what leaked.
+func addIgnoreFlag(cmd *cobra.Command, f *sourceFlags) {
+	cmd.Flags().BoolVar(&f.noIgnore, "no-ignore", false, "do not apply the "+discover.IgnoreFile+" of the repositories")
+}
+
 // resolveSources checks the source flags. Its messages name the flag and never
 // the value, which can be a token typed in the wrong place.
 func resolveSources(f *sourceFlags, e env) (discover.Options, error) {
-	o := discover.Options{CI: f.ci}
+	o := discover.Options{CI: f.ci, NoIgnore: f.noIgnore}
 	if f.set.Changed("providers") && len(f.providers) == 0 {
 		return o, errors.New("--providers must name at least one provider")
 	}
@@ -167,13 +174,16 @@ func scanReport(o discover.Options, providers []string, e env) finding.Report {
 	o.Inspector = classify.NewInspector(e.newSalt())
 	now := e.now().UTC().Truncate(time.Second)
 	res := discover.Scan(o)
+	// The filters come last: a credential's other places count for its score
+	// whatever provider they are attributed to, and also when they are ignored.
+	open, ignored := score.SplitIgnored(score.FilterProviders(score.Apply(res.Findings, now), providers))
 	return finding.Report{
 		Version:   version,
 		Generated: now,
 		Roots:     res.Roots,
-		// The filter comes last: a credential's other places count for its
-		// score whatever provider they are attributed to.
-		Findings: score.FilterProviders(score.Apply(res.Findings, now), providers),
-		Skipped:  res.Skipped,
+		Findings:  open,
+		Ignored:   ignored,
+		Skipped:   res.Skipped,
+		Unmatched: res.Unmatched,
 	}
 }

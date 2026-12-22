@@ -45,6 +45,7 @@ var inputs = []struct{ name, def, env string }{
 	{"ci", "true", "TC_CI"},
 	{"home", "false", "TC_HOME"},
 	{"providers", "", "TC_PROVIDERS"},
+	{"ignore", "true", "TC_IGNORE"},
 	{"fail-on", "high", "TC_FAIL_ON"},
 	{"max-age", "", "TC_MAX_AGE"},
 	{"fail-world-readable", "false", "TC_FAIL_WORLD_READABLE"},

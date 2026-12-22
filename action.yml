@@ -27,6 +27,12 @@ inputs:
     description: Comma-separated providers to keep, for example "github,aws". Empty keeps all.
     required: false
     default: ""
+  ignore:
+    description: >-
+      Leave out the findings that .tokencensus-ignore.yml in the root of the repository accepts (true or
+      false). A pull request can change that file.
+    required: false
+    default: "true"
   fail-on:
     description: >-
       Lowest severity that fails the job: critical, high or medium. The gate also fails when
@@ -80,6 +86,7 @@ runs:
         TC_CI: ${{ inputs.ci }}
         TC_HOME: ${{ inputs.home }}
         TC_PROVIDERS: ${{ inputs.providers }}
+        TC_IGNORE: ${{ inputs.ignore }}
         TC_FAIL_ON: ${{ inputs.fail-on }}
         TC_MAX_AGE: ${{ inputs.max-age }}
         TC_FAIL_WORLD_READABLE: ${{ inputs.fail-world-readable }}

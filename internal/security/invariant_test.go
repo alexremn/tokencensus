@@ -267,6 +267,61 @@ func testNoOutputOfTheBinaryHoldsAPartOfASecret(t *testing.T, f *fixture) {
 	}
 }
 
+// Whatever a report shows of a finding can be copied into an entry of the ignore
+// file. The reason is the only text of that file that a report shows.
+func TestEveryFindingOfARepositoryCanBeIgnoredAndNoReasonLeaks(t *testing.T) {
+	const ignores = "repo/.tokencensus-ignore.yml"
+	f := newFixture(t, 1)
+	f.want = slices.DeleteFunc(f.want, func(w expected) bool { return w.path == ignores })
+	var entries []map[string]string
+	accepted := 0
+	for _, w := range slices.Clone(f.want) {
+		path, ok := strings.CutPrefix(w.path, "repo/")
+		if !ok {
+			continue
+		}
+		accepted++
+		entry := map[string]string{
+			"rule": w.rule, "path": path,
+			"reason": "old " + f.stray(ignores, "github-pat-classic") + ", " + f.shapeless("reason", 30) + " ##[add-mask]x\n::error::y",
+		}
+		if w.key != "" {
+			entry["key"] = w.key
+		}
+		entries = append(entries, entry)
+	}
+	text, err := json.Marshal(entries) // is YAML too
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.files[ignores] = string(text)
+	f.write(t)
+	f.commit(t)
+	l := f.leaks()
+
+	for _, args := range []string{"scan -o json", "scan -o human", "scan -o markdown", "scan -o sarif", "triage", "check", "check --no-ignore"} {
+		cmd := exec.Command(binary, append(strings.Fields(args), sources...)...)
+		cmd.Dir = f.dir
+		r := execute(t, cmd)
+
+		f.assertInert(t, args, l, r)
+		if r.stderr != "" || r.stdout == "" {
+			t.Errorf("%s: exit %d, %d bytes of stdout, %d of stderr", args, r.code, len(r.stdout), len(r.stderr))
+		}
+		if args != "scan -o json" || t.Failed() {
+			continue
+		}
+		doc := decode[struct {
+			Findings, Ignored []struct{ Rule string }
+			Unmatched         []struct{ Line int } `json:"unmatched_ignores"`
+		}](t, r.stdout)
+		if len(doc.Ignored) != accepted || len(doc.Findings) != len(f.want)-accepted || len(doc.Unmatched) != 0 {
+			t.Errorf("%d ignored, %d left, %d entries match nothing; want %d, %d and 0",
+				len(doc.Ignored), len(doc.Findings), len(doc.Unmatched), accepted, len(f.want)-accepted)
+		}
+	}
+}
+
 // The value has no shape that redaction would know, so nothing of the command
 // line may be repeated.
 func TestNoErrorMessageHoldsAPartOfASecret(t *testing.T) {
@@ -397,8 +452,7 @@ func testNoPackageHandsOutAPartOfASecret(t *testing.T, f *fixture) {
 		}
 	}
 
-	report := finding.Report{Version: "test", Generated: now, Roots: res.Roots, Findings: scored, Skipped: res.Skipped}
-	for name, text := range renderAll(t, report) {
+	for name, text := range renderAll(t, reportOf(res, now)) {
 		if text == "" {
 			t.Errorf("render.%s writes nothing", name)
 		}
@@ -423,6 +477,15 @@ func (f *fixture) scan(salt []byte) discover.Result {
 		Repos: []discover.Repo{{Dir: filepath.Join(f.dir, "repo"), Label: "repo"}},
 		CI:    true, Inspector: classify.NewInspector(salt),
 	})
+}
+
+// reportOf returns the report that the command makes of a result.
+func reportOf(res discover.Result, now time.Time) finding.Report {
+	open, ignored := score.SplitIgnored(score.Apply(res.Findings, now))
+	return finding.Report{
+		Version: "test", Generated: now, Roots: res.Roots,
+		Findings: open, Ignored: ignored, Skipped: res.Skipped, Unmatched: res.Unmatched,
+	}
 }
 
 // renderAll returns a scored report in every format, by the name of the renderer.
