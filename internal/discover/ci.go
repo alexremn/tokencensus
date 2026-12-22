@@ -128,10 +128,13 @@ var (
 	shellComment = regexp.MustCompile(`(?m)^[ \t]*#.*$`)
 	headRef      = regexp.MustCompile(`github\.event\.pull_request\.head\.|github\.head_ref|merge_commit_sha|refs/pull/`)
 
-	// actions/checkout refuses these refs, or this repository with any ref. It
-	// does not know another repository of the same author.
-	refusedRef        = regexp.MustCompile(`github\.event\.pull_request\.head\.sha|merge_commit_sha|refs/pull/`)
-	refusedRepository = regexp.MustCompile(`^\$\{\{\s*github\.(repository|event\.pull_request\.head\.repo\.full_name)\s*\}\}$`)
+	// actions/checkout refuses these refs, and the fork by its full name with any
+	// ref. It does not know another repository of the same author.
+	refusedRef = regexp.MustCompile(`github\.event\.pull_request\.head\.sha|merge_commit_sha|refs/pull/`)
+	authorName = regexp.MustCompile(`github\.(event\.pull_request\.(head\.repo\.owner|head\.user|user)\.login|event\.sender\.login|(triggering_)?actor\b)`)
+	forkName   = regexp.MustCompile(`\.pull_request\.head\.(repo\.owner|user)\.login\s*\}\}/\$\{\{\s*github\.event\.pull_request\.head\.repo\.name\s*\}\}`)
+	// pullNumber is empty on an event that is not of a pull request.
+	pullNumber = regexp.MustCompile(`\$\{\{\s*github\.event\.(pull_request\.)?number\s*\}\}`)
 )
 
 // checksOutHead reports whether a job gets the code of a pull request.
@@ -154,10 +157,10 @@ func checksOutHead(job *node, otherEvent bool) bool {
 			continue
 		}
 		optOut := strings.ToLower(strings.TrimSpace(input(with, "allow-unsafe-pr-checkout"))) // can be an expression
-		isKnownFork := refusedRef.MatchString(ref) || !strings.Contains(repository, "${{") || refusedRepository.MatchString(repository)
-		isUnguarded := otherEvent && strings.Contains(ref, "refs/pull/")
+		isOtherFork := authorName.MatchString(repository) && !forkName.MatchString(repository) && !refusedRef.MatchString(ref)
+		isUnguarded := otherEvent && strings.Contains(ref, "refs/pull/") && !pullNumber.MatchString(ref)
 		isOptedOut := optOut != "" && optOut != "false"
-		if isOptedOut || isUnguarded || !isKnownFork || !refusesForks(version, uses.comment) {
+		if isOptedOut || isUnguarded || isOtherFork || !refusesForks(version, uses.comment) {
 			return true
 		}
 	}

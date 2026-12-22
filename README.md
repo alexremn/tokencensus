@@ -187,12 +187,17 @@ command of one `sh -c`, `bash -lc` or `cmd /c`.
 The check for a checkout of the pull request is a heuristic. It knows `actions/checkout` with a `ref` or
 `repository` that names the head or the merge commit, `gh pr checkout`, and `git fetch`, `git pull` or
 `git checkout` of `pull/<number>/head` or `/merge`. Code that arrives in another way is not noticed.
+
 Since June 2026 `actions/checkout`
 [refuses the code of a fork](https://github.blog/changelog/2026-06-18-safer-pull_request_target-defaults-for-github-actions-checkout/)
-in such a job, so a checkout by v7 or later, by 2.8, 3.7, 4.4, 5.1, 6.1 or later, or by a tag such as `v4` is not
-flagged, unless it sets `allow-unsafe-pr-checkout`, builds the name of the `repository` from other fields of the pull
-request, or takes `refs/pull/...` in a workflow that also runs on `issue_comment`, `workflow_dispatch`,
-`repository_dispatch` or `workflow_call`, where nothing is refused. For a commit, the comment behind it (`# v4.4.0`) tells the version. Without one, or with only `# v4`, the
+in such a job. A checkout by v7 or later, by 2.8, 3.7, 4.4, 5.1, 6.1 or later, or by a tag such as `v4` is
+therefore not flagged, unless
+- it sets `allow-unsafe-pr-checkout`,
+- it builds the name of the `repository` from the name of the author, or
+- it takes `refs/pull/...` with a number from elsewhere than the pull request, and the workflow also runs on
+  `issue_comment`, `workflow_dispatch`, `repository_dispatch` or `workflow_call`, where nothing is refused.
+
+For a commit, the comment behind it (`# v4.4.0`) tells the version. Without one, or with only `# v4`, the
 checkout is flagged.
 
 A link in a repository is followed when its target is in the repository too. One that leads out is

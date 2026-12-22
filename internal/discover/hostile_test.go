@@ -133,6 +133,7 @@ func TestHostileFilesAreFinishedQuickly(t *testing.T) {
 		"workflow: expressions":       {workflowPath: "on: pull_request_target\njobs: {a: {env: {b: \"" + fill("${{ secrets [") + "\"}}}"},
 		"workflow: checkouts": {workflowPath: "on: pull_request_target\njobs: {a: {name: \"" + upTo(1_000_000, "#a") + "\", steps: [" +
 			upTo(20_000, "{uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1, with: {ref: github.head_ref}}, ") + "]}} # v7"},
+		"dotenv: a list":   {".env": "API_KEYS=" + fill("a:1b2c3d4e5f6a7b8c9d0e, ")},
 		"json: comments":   {".vscode/mcp.json": "{" + fill("/*\"\"") + "}"},
 		"json: commas":     {".gemini/settings.json": "[" + fill(",/**/ ") + "]"},
 		"workflow: script": {workflowPath: "on: push\njobs: {a: {b: &x 1}}\nrun: |\n" + fill("  "+pat+"\n")},

@@ -78,7 +78,11 @@ func TestACheckoutThatRefusesForksIsNotACheckoutOfThePullRequest(t *testing.T) {
 		cases["not refused on "+event] = workflowCase{
 			strings.Replace(step("v7", "ref: \"refs/pull/${{ github.event.issue.number || inputs.pr }}/merge\""), "on: pull_request_target", on, 1), critical,
 		}
-		cases["empty on "+event] = workflowCase{strings.Replace(step("v7", fork), "on: pull_request_target", on, 1), ""}
+		for field, ref := range map[string]string{
+			"head.sha": fork, "pull_request.number": "ref: \"refs/pull/${{ github.event.pull_request.number }}/merge\"", "number": "ref: \"refs/pull/${{github.event.number}}/head\"",
+		} {
+			cases["empty on "+event+": "+field] = workflowCase{strings.Replace(step("v7", ref), "on: pull_request_target", on, 1), ""}
+		}
 	}
 	// It compares the repository with that of the fork. The author can have another one, with a branch of the same name.
 	for name, repository := range map[string]string{
@@ -87,7 +91,13 @@ func TestACheckoutThatRefusesForksIsNotACheckoutOfThePullRequest(t *testing.T) {
 		cases["a repository by "+name] = workflowCase{step("v7", "repository: \""+repository+"\", ref: \"${{ github.head_ref }}\""), critical}
 		cases["a repository by "+name+" with a refused ref"] = workflowCase{step("v7", "repository: \""+repository+"\", "+fork), ""}
 	}
-	cases["the repository itself"] = workflowCase{step("v7", "repository: \"${{ github.repository }}\", ref: \"${{ github.head_ref }}\""), ""}
+	const pull = "github.event.pull_request."
+	for _, repository := range []string{
+		"${{ github.repository }}", "${{ " + pull + "base.repo.full_name }}", "${{ github.event.repository.full_name }}", "${{ github.repository_owner }}/tools",
+		"${{ " + pull + "head.repo.full_name || github.repository }}", "${{ " + pull + "head.repo.owner.login }}/${{ " + pull + "head.repo.name }}",
+	} {
+		cases["not another repository: "+repository] = workflowCase{step("v7", "repository: \""+repository+"\", ref: \"${{ github.head_ref }}\""), ""}
+	}
 	cases["the repository of the fork and its branch"] = workflowCase{step("v7", repo+", ref: \"${{ github.head_ref }}\""), ""}
 	cases["opted out with a long alias"] = workflowCase{
 		strings.Replace(step("v7", fork+", allow-unsafe-pr-checkout: *yes"), "    steps:", "    name: &yes \"${{ true "+strings.Repeat(" ", 300)+"}}\"\n    steps:", 1), critical,

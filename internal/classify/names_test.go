@@ -56,7 +56,7 @@ func TestASecretsNameWithMoreWordsBehindItIsAPossibleSecret(t *testing.T) {
 	const why = "random-looking value under a name that has the name of a secret in it"
 	for _, key := range []string{
 		"API_KEY_ALICE", "MISTRAL_API_KEY_TEAM_A", "apiKeyBilling", "GITHUB_TOKEN_DEPLOY_BOT", "DB_PASSWORD_REPLICA", "API_KEYS_ALICE",
-		"CLIENT_SECRET_ACME", "DB_CREDS_ALICE", "OPENAI_KEY_ALICE", "AZURE_OPENAI_KEY_EAST",
+		"CLIENT_SECRET_ACME", "DB_CREDS_ALICE", "DB_PASSWORD_OWNER", "OPENAI_KEY_ALICE", "AZURE_OPENAI_KEY_EAST",
 	} {
 		for shape, value := range randomValues(320) {
 			tok, ok := inspect(value, classify.Hint{Key: key})
@@ -82,7 +82,7 @@ func TestWhatANameSaysAboutASecretIsNoSecretWhateverItsValue(t *testing.T) {
 		"API_KEY_NAME", "API_KEY_HEADER", "API_KEY_HASH", "PASSWORD_HASH", "PASSWORD_SALT", "TOKEN_SHA256", "API_KEY_SHA256_PROD",
 		"TOKEN_FINGERPRINT", "API_KEYS_FILE", "TOKEN_EXPIRY", "TOKENS_PER_MINUTE", "MAX_TOKENS_LIMIT", "TOKEN_ADDRESS", "USDC_TOKEN_CONTRACT",
 		"API_KEYS_TABLE", "SECRETS_BUCKET", "TOKEN_MINT", "TWILIO_API_KEY_SID", "JWT_SECRET_KID", "API_KEY_UUID", "SIGNING_KEY_PUB", "SIGNING_KEY_CERT",
-		"TOKEN_OWNER", "TOKEN_FACTORY", "ADMIN_PASSWORD_BCRYPT", "TOKEN_AUDIENCE", "TOKEN_ISSUER", "PASSWORD_RESET_TEMPLATE", "apiKeyHelper", "bearer_token_env_var",
+		"ADMIN_PASSWORD_BCRYPT", "TOKEN_AUDIENCE", "TOKEN_ISSUER", "PASSWORD_RESET_TEMPLATE", "apiKeyHelper", "bearer_token_env_var",
 		"TOKEN_ENDPOINT_AUTH_METHOD", "AUTH_GOOGLE_CLIENT", "PASS_THROUGH", "KMS_KEY_ALICE", "PUBLIC_API_KEY_ALICE",
 	} {
 		for shape, value := range randomValues(330) {
@@ -100,6 +100,8 @@ func TestAListOfIdentifiersIsNoSecret(t *testing.T) {
 	for _, key := range []string{"API_KEYS", "SUPPORTED_TOKENS", "API_KEY_LIST"} {
 		for _, value := range []string{
 			address(400), address(401) + "," + address(402), uuid(403) + "," + uuid(404), `["` + uuid(405) + `","` + uuid(406) + `"]`,
+			"USDC:" + address(412) + ",DAI:" + address(413), "USDC=" + address(414) + ", DAI=" + address(415), "1:" + address(416) + "|" + address(417),
+			"alice:" + uuid(418), "sha256:" + body(419, hex, 64),
 		} {
 			if tok, ok := inspect(value, classify.Hint{Key: key}); ok {
 				t.Errorf("%s: a list of identifiers is reported as %s", key, tok.Rule)
@@ -107,6 +109,8 @@ func TestAListOfIdentifiersIsNoSecret(t *testing.T) {
 		}
 		for _, value := range []string{
 			"0x" + body(407, hex, 64), uuid(408) + "," + body(409, alnum, 40), body(410, alnum, 40) + "," + body(411, alnum, 40),
+			body(420, alnum, 40) + ", " + body(421, alnum, 40), `["` + body(422, alnum, 40) + `", "` + body(423, alnum, 40) + `"]`,
+			"alice:" + body(424, alnum, 40) + ",bob:" + body(425, alnum, 40), "alice=" + body(426, alnum, 40),
 		} {
 			if _, ok := inspect(value, classify.Hint{Key: key}); !ok {
 				t.Errorf("%s: a list with a secret is not reported", key)

@@ -60,7 +60,7 @@ const (
 var aboutSecret = wordSet("id ids name names url uri endpoint host file path dir header helper var env ref arn type kind format " +
 	"method algorithm version hash hashes digest checksum sha sha1 sha256 sha512 md5 fingerprint thumbprint salt prefix suffix " +
 	"length size count limit max min per ttl age expiry expires expiration date issuer audience scope scopes user username " +
-	"template address contract mint program owner factory bridge table bucket sid kid uid uuid guid pub cert certificate bcrypt")
+	"template address contract mint program table bucket sid kid uid uuid guid pub cert certificate bcrypt")
 
 // quietKeyWords are the words of a "key" that is no secret even when its value
 // is random: it identifies something (idempotency, kms), or every browser gets it.
@@ -152,22 +152,34 @@ func isVendor(word string) bool {
 	return ok
 }
 
-// listItem matches an element of a list such as a,b or ["a","b"], or the whole of another value.
-var listItem = regexp.MustCompile(`[^][,;"'\s]+`)
+var (
+	// listItem matches an element of a list such as "a, b" or ["a","b"], or the whole of another value.
+	listItem  = regexp.MustCompile(`[^][,;|"'\s]+`)
+	itemLabel = regexp.MustCompile(`^[A-Za-z0-9_-]{1,20}[:=]`) // "alice:" of alice:a,bob:b
+)
+
+// holdsSecret reports whether an element of a list looks like a secret.
+func holdsSecret(list string) bool {
+	return slices.ContainsFunc(listItem.FindAllString(list, -1), func(item string) bool {
+		return isLiteral(item) && isGenerated(item) && !isIdentifier(item) && !isIdentifier(itemLabel.ReplaceAllString(item, ""))
+	})
+}
 
 // isNamedSecret reports whether a key with these words names a secret and v is one.
 func isNamedSecret(ws []string, v string) bool {
+	word := secretWord(ws)
+	if word == severalSecrets || word == longerName {
+		return holdsSecret(v)
+	}
 	if !isLiteral(v) || repeatsKey(v, ws) {
 		return false
 	}
-	switch secretWord(ws) {
+	switch word {
 	case "":
 		return false
 	case "auth", "authorization", "credential", "credentials", "creds":
 		// Such a name can also say how to authenticate: DB_AUTH=scram-sha-256.
 		return !isAuthMode(v)
-	case severalSecrets, longerName:
-		return slices.ContainsFunc(listItem.FindAllString(v, -1), func(item string) bool { return isGenerated(item) && !isIdentifier(item) })
 	case otherKey:
 		return isGenerated(v) && !isIdentifier(v)
 	}
