@@ -1,7 +1,6 @@
 # tokencensus
 
 [![release](https://img.shields.io/github/v/release/alexremn/tokencensus?sort=semver&color=blue)](https://github.com/alexremn/tokencensus/releases)
-[![CI](https://github.com/alexremn/tokencensus/actions/workflows/ci.yml/badge.svg)](https://github.com/alexremn/tokencensus/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/alexremn/tokencensus.svg)](https://pkg.go.dev/github.com/alexremn/tokencensus)
 [![License](https://img.shields.io/github/license/alexremn/tokencensus)](LICENSE)
 
