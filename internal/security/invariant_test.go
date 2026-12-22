@@ -238,7 +238,7 @@ func testNoOutputOfTheBinaryHoldsAPartOfASecret(t *testing.T, f *fixture) {
 		}
 	}
 
-	last := fmt.Sprintf(" · %d findings · %d not inspected\n", total, len(f.skips))
+	last := fmt.Sprintf(" · %d findings · 1 ignore entry without effect · %d not inspected\n", total, len(f.skips))
 	for _, policy := range []string{
 		"", "--fail-on=critical", "--fail-on=medium", "--max-age=90", "--fail-world-readable",
 		"--fail-on=medium --max-age=90 --fail-world-readable",
@@ -264,6 +264,66 @@ func testNoOutputOfTheBinaryHoldsAPartOfASecret(t *testing.T, f *fixture) {
 	}
 	if entries, err := os.ReadDir(temp); err != nil || len(entries) > 0 {
 		t.Errorf("%d temporary files are left, %v", len(entries), err)
+	}
+}
+
+// What a report shows of a finding can be copied into an entry of the ignore file,
+// unless a part of it is hidden. The reason is the only text of that file that a report shows.
+func TestEveryFindingOfARepositoryCanBeIgnoredAndNoReasonLeaks(t *testing.T) {
+	const ignores = "repo/.tokencensus-ignore.yml"
+	f := newFixture(t, 1)
+	f.want = slices.DeleteFunc(f.want, func(w expected) bool { return w.path == ignores })
+	var entries []map[string]string
+	accepted, hidden := 0, 0
+	for _, w := range slices.Clone(f.want) {
+		path, ok := strings.CutPrefix(w.path, "repo/")
+		if !ok {
+			continue
+		}
+		// A name that is not shown can be that of another finding too.
+		if strings.Contains(path+w.key, "[redacted]") {
+			hidden++
+		} else {
+			accepted++
+		}
+		entry := map[string]string{
+			"rule": w.rule, "path": path,
+			"reason": "old " + f.stray(ignores, "github-pat-classic") + ", " + f.shapeless("reason", 30) + " ##[add-mask]x\n::error::y",
+		}
+		if w.key != "" {
+			entry["key"] = w.key
+		}
+		entries = append(entries, entry)
+	}
+	text, err := json.Marshal(entries) // is YAML too
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.files[ignores] = string(text)
+	f.write(t)
+	f.commit(t)
+	l := f.leaks()
+
+	for _, args := range []string{"scan -o json", "scan -o human", "scan -o markdown", "scan -o sarif", "triage", "check", "check --no-ignore"} {
+		cmd := exec.Command(binary, append(strings.Fields(args), sources...)...)
+		cmd.Dir = f.dir
+		r := execute(t, cmd)
+
+		f.assertInert(t, args, l, r)
+		if r.stderr != "" || r.stdout == "" {
+			t.Errorf("%s: exit %d, %d bytes of stdout, %d of stderr", args, r.code, len(r.stdout), len(r.stderr))
+		}
+		if args != "scan -o json" || t.Failed() {
+			continue
+		}
+		doc := decode[struct {
+			Findings, Ignored []struct{ Rule string }
+			Unused            []struct{ Line int } `json:"unused_ignores"`
+		}](t, r.stdout)
+		if len(doc.Ignored) != accepted || len(doc.Findings) != len(f.want)-accepted || len(doc.Unused) != hidden {
+			t.Errorf("%d ignored, %d left, %d entries without effect; want %d, %d and %d",
+				len(doc.Ignored), len(doc.Findings), len(doc.Unused), accepted, len(f.want)-accepted, hidden)
+		}
 	}
 }
 
@@ -397,8 +457,7 @@ func testNoPackageHandsOutAPartOfASecret(t *testing.T, f *fixture) {
 		}
 	}
 
-	report := finding.Report{Version: "test", Generated: now, Roots: res.Roots, Findings: scored, Skipped: res.Skipped}
-	for name, text := range renderAll(t, report) {
+	for name, text := range renderAll(t, reportOf(res, now)) {
 		if text == "" {
 			t.Errorf("render.%s writes nothing", name)
 		}
@@ -423,6 +482,15 @@ func (f *fixture) scan(salt []byte) discover.Result {
 		Repos: []discover.Repo{{Dir: filepath.Join(f.dir, "repo"), Label: "repo"}},
 		CI:    true, Inspector: classify.NewInspector(salt),
 	})
+}
+
+// reportOf returns the report that the command makes of a result.
+func reportOf(res discover.Result, now time.Time) finding.Report {
+	open, ignored := score.SplitIgnored(score.Apply(res.Findings, now))
+	return finding.Report{
+		Version: "test", Generated: now, Roots: res.Roots,
+		Findings: open, Ignored: ignored, Skipped: res.Skipped, Unused: res.Unused,
+	}
 }
 
 // renderAll returns a scored report in every format, by the name of the renderer.

@@ -17,7 +17,7 @@ func TestACheckoutThatRefusesForksIsNotACheckoutOfThePullRequest(t *testing.T) {
 		fork = "ref: \"${{ github.event.pull_request.head.sha }}\""
 		repo = "repository: \"${{ github.event.pull_request.head.repo.full_name }}\""
 
-		exposed, critical = "3 jobs.a gha-prt-secrets 3", "3 jobs.a gha-prt-secrets 5"
+		exposed, critical = "3 jobs.a gha-prt-secrets 3", "3 jobs.a gha-prt-checkout 5"
 	)
 	step := func(version, with string) string {
 		return head + "    steps:\n    - uses: actions/checkout@" + version + "\n      with: {" + with + "}\n"

@@ -111,13 +111,12 @@ func stringsOf(n *node) []string {
 // checkTargetJob reports a job that runs on pull_request_target, with the base
 // repository's rights, and has secrets or code of the pull request.
 func (f *file) checkTargetJob(job *node, secretInEnv bool, at *place, line int, otherEvent bool) {
-	const rule, title = "gha-prt-secrets", "pull_request_target job with secret access"
-	switch {
+	switch { // two rules, so that whoever accepts the second does not accept the first
 	case checksOutHead(job, otherEvent):
-		f.posture(at, line, rule, title, 5,
+		f.posture(at, line, "gha-prt-checkout", "pull_request_target job that checks out the pull request", 5,
 			"pull_request_target job checks out and can run the pull request's code with the base repository's token and secrets")
 	case secretInEnv, usesSecret(job), job.get("environment") != nil, job.get("uses") != nil && job.get("secrets") != nil:
-		f.posture(at, line, rule, title, 3,
+		f.posture(at, line, "gha-prt-secrets", "pull_request_target job with secret access", 3,
 			"pull_request_target job has access to secrets; safe only while it never runs code from the pull request")
 	}
 }
@@ -268,15 +267,19 @@ func (f *file) checkRunner(job *node, at *place, target bool) {
 	if !selfHosted && !custom {
 		return
 	}
+	// Each risk has a rule of its own, so that whoever accepts one does not accept a larger one.
+	rule, title := "gha-custom-runner", "Custom runner on pull request workflows"
 	base, why := 1, "pull requests, including forks of a public repository, run their code on this runner; "+
 		"fork pull requests receive no secrets unless the repository is private and configured to send them"
 	if target {
 		base, why = 3, "pull requests from forks run on this runner with the base repository's secrets"
 	}
 	if selfHosted {
+		rule, title = "gha-self-hosted", "Self-hosted runner on pull request workflows"
 		base = map[bool]int{false: 3, true: 4}[target]
 	}
-	f.posture(at.child("runs-on"), line, "gha-self-hosted-pr", "Self-hosted runner on pull request workflows", base, why)
+	rule += map[bool]string{false: "-pr", true: "-prt"}[target]
+	f.posture(at.child("runs-on"), line, rule, title, base, why)
 }
 
 // scanActionsRunner reads the files of a GitHub Actions runner, which is

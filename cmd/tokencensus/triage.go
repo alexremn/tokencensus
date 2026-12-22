@@ -45,6 +45,7 @@ func newTriageCmd(e env) *cobra.Command {
 		if err != nil {
 			return err
 		}
+		o.NoIgnore = true
 		o.CI = o.CI || score.PresetNeedsCI(incident)
 		t, _ := score.Triage(scanReport(o, sources.providers, e), incident, window)
 		return writeTriage(output, t, e)

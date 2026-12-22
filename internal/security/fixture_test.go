@@ -96,7 +96,7 @@ var otherRules = []string{
 	"generic-secret", "url-credential", "netrc-password", "aws-secret-access-key", "aws-session-token",
 	"aws-temporary-secret-access-key", "codex-login", "opencode-credential", "mcp-oauth-login",
 	"kube-static-token", "kube-client-key", "kube-basic-password", "actions-runner-key", "keychain-login",
-	"mcp-unpinned-endpoint", "gha-write-all", "gha-prt-secrets", "gha-self-hosted-pr",
+	"mcp-unpinned-endpoint", "gha-write-all", "gha-prt-secrets", "gha-prt-checkout", "gha-self-hosted-prt",
 }
 
 // canary is a secret that was planted. No part of it may be shown.
@@ -526,13 +526,19 @@ func (f *fixture) repository() {
 	f.find(workflow, "(comment)", "slack-token", commented)
 	f.find(workflow, "jobs.dump", "gha-prt-secrets", "")
 	f.find(workflow, "permissions", "gha-write-all", "")
-	f.find(workflow, "jobs."+redactedPAT, "gha-prt-secrets", "")
-	f.find(workflow, "jobs."+redactedPAT+".runs-on", "gha-self-hosted-pr", "")
+	f.find(workflow, "jobs."+redactedPAT, "gha-prt-checkout", "")
+	f.find(workflow, "jobs."+redactedPAT+".runs-on", "gha-self-hosted-prt", "")
 	f.find(workflow, "jobs."+redactedPAT+".steps[1].run", pat, first)
 	f.find(workflow, "jobs."+redactedPAT+".steps[1].run", "gitlab-pat", second)
 	gitLab := f.token("gitlab-deploy-token")
 	f.files["repo/.gitlab-ci.yml"] = "variables:\n  DEPLOY: " + gitLab + "\n"
 	f.find("repo/.gitlab-ci.yml", "variables.DEPLOY", "gitlab-deploy-token", gitLab)
+
+	// Its entry matches nothing, so that every finding stays in the reports.
+	const ignores = "repo/.tokencensus-ignore.yml"
+	f.files[ignores] = "# was " + f.stray(ignores, pat) + "\n- rule: " + f.stray(ignores, "npm-token") + "\n  path: gone/" + f.stray(ignores, pat) +
+		"\n  key: " + f.stray(ignores, "gitlab-pat") + "\n  reason: rotated " + f.stray(ignores, "stripe-live-key") + " and " +
+		f.shapeless("reason of an ignore entry", 30) + "\n"
 }
 
 // utf16LE encodes ASCII text as PowerShell writes it, with a byte order mark.

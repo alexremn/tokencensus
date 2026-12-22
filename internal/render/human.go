@@ -47,7 +47,17 @@ func (p *page) skipped(skips []finding.Skip) {
 	}
 	p.line("Not inspected (%d):", len(skips))
 	for _, skip := range skips {
-		p.line("  %-17s  %s", skip.Reason, skip.Path)
+		p.line("  %-17s  %s", skip.Reason, atLine(skip.Path, skip.Line))
+	}
+}
+
+func (p *page) unused(entries []finding.Place) {
+	if len(entries) == 0 {
+		return
+	}
+	p.line("Ignore entries without effect in this scan (%d):", len(entries))
+	for _, entry := range entries {
+		p.line("  %s", atLine(entry.Path, entry.Line))
 	}
 }
 
@@ -58,7 +68,7 @@ func Human(w io.Writer, r finding.Report, color bool) error {
 	p.line("tokencensus %s · %s · scanned: %s", r.Version, timestamp(r.Generated), roots)
 	p.line("")
 	if len(r.Findings) == 0 {
-		p.line("No credentials found in: %s", roots)
+		p.line("%s%s", emptyScan(r), roots)
 	} else {
 		p.findings(r)
 	}
@@ -67,9 +77,13 @@ func Human(w io.Writer, r finding.Report, color bool) error {
 		p.skipped(r.Skipped)
 		p.line("")
 	}
+	if len(r.Unused) > 0 {
+		p.unused(r.Unused)
+		p.line("")
+	}
 	critical, high, medium, low := finding.Counts(r.Findings)
 	p.line("%d critical, %d high, %d medium, %d low · %s",
-		critical, high, medium, low, count(len(r.Findings), "finding"))
+		critical, high, medium, low, totals(r))
 	return write(w, p.String())
 }
 
@@ -142,7 +156,7 @@ func Check(w io.Writer, v finding.Verdict, color bool) error {
 	for _, violation := range v.Violations {
 		perPolicy[violation.Policy]++
 		if violation.Policy == finding.PolicyNotInspected { // it has a path, but no finding
-			p.line("FAIL %-14s %s  (%s)", violation.Policy, violation.Skip.Path, violation.Skip.Reason)
+			p.line("FAIL %-14s %s  (%s)", violation.Policy, atLine(violation.Skip.Path, violation.Skip.Line), violation.Skip.Reason)
 			continue
 		}
 		f := violation.Finding
@@ -150,6 +164,7 @@ func Check(w io.Writer, v finding.Verdict, color bool) error {
 			violation.Policy, f.Severity, location(f), orNone(f.Key), violationDetail(violation, v))
 	}
 	p.skipped(v.Report.Skipped)
+	p.unused(v.Report.Unused)
 
 	verdict := "PASS · 0 violations"
 	if n := len(v.Violations); n > 0 {
@@ -157,7 +172,7 @@ func Check(w io.Writer, v finding.Verdict, color bool) error {
 			count(n, "violation"), perPolicy[finding.PolicyFailOn], perPolicy[finding.PolicyMaxAge],
 			perPolicy[finding.PolicyWorldReadable], perPolicy[finding.PolicyNotInspected])
 	}
-	verdict += " · " + count(len(v.Report.Findings), "finding")
+	verdict += " · " + totals(v.Report)
 	if n := len(v.Report.Skipped); n > 0 {
 		verdict += fmt.Sprintf(" · %d not inspected", n)
 	}

@@ -11,9 +11,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/alexremn/tokencensus/internal/finding"
-	"github.com/alexremn/tokencensus/internal/score"
 )
 
 // junk is text that means something to one of the parsers or to a terminal.
@@ -60,8 +57,7 @@ func (f *fixture) assertNoLeakIn(t *testing.T, seed uint64) {
 			}
 		}
 	}
-	report := finding.Report{Version: "test", Generated: now, Roots: res.Roots, Findings: score.Apply(res.Findings, now), Skipped: res.Skipped}
-	for format, text := range renderAll(t, report) {
+	for format, text := range renderAll(t, reportOf(res, now)) {
 		if names := l.in(text); len(names) > 0 {
 			t.Errorf("round %d: render.%s LEAKS a part of: %s", seed, format, strings.Join(names, ", "))
 		}

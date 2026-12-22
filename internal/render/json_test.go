@@ -56,8 +56,9 @@ func TestJSONDescribesTheScan(t *testing.T) {
 	mustEqual(t, "envelope", got, object(t, `{
 		"schema": "tokencensus.scan/v1", "version": "dev", "generated_at": "2026-12-01T00:00:00Z",
 		"roots": [{"scope": "home", "path": "~"}, {"scope": "repo", "path": "repo"}],
-		"summary": {"critical": 1, "high": 1, "medium": 1, "low": 1, "total": 4},
-		"skipped": [{"path": "~/.kube/config", "reason": "permission_denied", "scope": "home"}]
+		"summary": {"critical": 1, "high": 1, "medium": 1, "low": 1, "total": 4, "ignored": 0},
+		"skipped": [{"path": "~/.kube/config", "reason": "permission_denied", "scope": "home"}],
+		"ignored": [], "unused_ignores": []
 	}`))
 	if len(findings) != 4 {
 		t.Fatalf("%d findings, want 4", len(findings))

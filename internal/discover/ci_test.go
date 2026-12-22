@@ -77,7 +77,7 @@ func TestPullRequestTargetJobsWithSecrets(t *testing.T) {
 	checkout := func(ref string) string {
 		return "    steps:\n    - uses: actions/checkout@v4.1.0\n      with: {ref: \"" + ref + "\"}\n"
 	}
-	const exposed, critical = "3 jobs.a gha-prt-secrets 3", "3 jobs.a gha-prt-secrets 5"
+	const exposed, critical = "3 jobs.a gha-prt-secrets 3", "3 jobs.a gha-prt-checkout 5"
 	checkWorkflows(t, map[string]workflowCase{
 		"on as a string":        {head(target, secret), exposed},
 		"on as a list":          {head("on: [push, pull_request_target]", secret), exposed},
@@ -120,12 +120,15 @@ func TestPullRequestTargetJobsWithSecrets(t *testing.T) {
 		"reusable without any":  {"on: pull_request_target\njobs:\n  a:\n    uses: ./.github/workflows/x.yml\n", ""},
 		"secret and checkout in two jobs": {
 			head(target, secret) + "  b:\n    runs-on: ubuntu-latest\n" + checkout("${{ github.head_ref }}"),
-			exposed + "; 6 jobs.b gha-prt-secrets 5",
+			exposed + "; 6 jobs.b gha-prt-checkout 5",
 		},
 		"secret in one of two jobs": {head(target, secret) + "  b:\n    runs-on: ubuntu-latest\n    steps: [{run: make}]\n", exposed},
 	})
-	for job, why := range map[string]string{secret: whyPRTSecrets, checkout("${{ github.head_ref }}"): whyPRTCheckout} {
-		if f := one(t, scanRepo(t, tree{workflowPath: head(target, job)})); f.Why != why || f.Title != "pull_request_target job with secret access" {
+	for job, want := range map[string]struct{ title, why string }{
+		secret:                             {"pull_request_target job with secret access", whyPRTSecrets},
+		checkout("${{ github.head_ref }}"): {"pull_request_target job that checks out the pull request", whyPRTCheckout},
+	} {
+		if f := one(t, scanRepo(t, tree{workflowPath: head(target, job)})); f.Why != want.why || f.Title != want.title {
 			t.Errorf("title %s, why %s", f.Title, f.Why)
 		}
 	}
@@ -133,21 +136,21 @@ func TestPullRequestTargetJobsWithSecrets(t *testing.T) {
 
 func TestSelfHostedRunnersOnPullRequests(t *testing.T) {
 	job := func(on, runsOn string) string { return "on: " + on + "\njobs:\n  a:\n    runs-on: " + runsOn + "\n" }
-	const at = "4 jobs.a.runs-on gha-self-hosted-pr "
+	const at = "4 jobs.a.runs-on gha-"
 	checkWorkflows(t, map[string]workflowCase{
-		"self-hosted, target":       {job("pull_request_target", "self-hosted"), at + "4"},
-		"custom, target":            {job("pull_request_target", "big-runner"), at + "3"},
-		"self-hosted, pull request": {job("pull_request", "[Self-Hosted, linux]"), at + "3"},
-		"custom, pull request":      {job("pull_request", "big-runner"), at + "1"},
-		"both triggers":             {job("[pull_request, pull_request_target]", "self-hosted"), at + "4"},
+		"self-hosted, target":       {job("pull_request_target", "self-hosted"), at + "self-hosted-prt 4"},
+		"custom, target":            {job("pull_request_target", "big-runner"), at + "custom-runner-prt 3"},
+		"self-hosted, pull request": {job("pull_request", "[Self-Hosted, linux]"), at + "self-hosted-pr 3"},
+		"custom, pull request":      {job("pull_request", "big-runner"), at + "custom-runner-pr 1"},
+		"both triggers":             {job("[pull_request, pull_request_target]", "self-hosted"), at + "self-hosted-prt 4"},
 		"push":                      {job("push", "self-hosted"), ""},
 		"hosted":                    {job("pull_request", "ubuntu-latest"), ""},
 		"hosted list":               {job("pull_request", "[macos-15]"), ""},
 		"expression":                {job("pull_request", "${{ matrix.os }}"), ""},
-		"self-hosted + expression":  {job("pull_request", "[self-hosted, \"${{ matrix.os }}\"]"), at + "3"},
-		"label map":                 {job("pull_request", "{group: g, labels: [self-hosted]}"), at + "3"},
+		"self-hosted + expression":  {job("pull_request", "[self-hosted, \"${{ matrix.os }}\"]"), at + "self-hosted-pr 3"},
+		"label map":                 {job("pull_request", "{group: g, labels: [self-hosted]}"), at + "self-hosted-pr 3"},
 		"label map with a string":   {job("pull_request", "{labels: ubuntu-24.04}"), ""},
-		"group only":                {job("pull_request", "{group: g}"), at + "1"},
+		"group only":                {job("pull_request", "{group: g}"), at + "custom-runner-pr 1"},
 		"reusable workflow":         {"on: pull_request\njobs:\n  a:\n    uses: ./x.yml\n", ""},
 	})
 	for on, why := range map[string]string{"pull_request": whySelfHostedPR, "pull_request_target": whySelfHostedPRT} {

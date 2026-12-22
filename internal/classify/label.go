@@ -30,13 +30,18 @@ var urlUser = regexp.MustCompile(`//[^/\s]+@`)
 // obeys "##[add-mask]x" anywhere in a line.
 func Clean(s string) string {
 	s = strings.Map(func(r rune) rune {
-		if !unicode.IsGraphic(r) || r == utf8.RuneError || unicode.In(r, invisibleGraphic...) {
+		if IsHidden(r) {
 			return '?'
 		}
 		return r
 	}, redactTokens(s))
 	s = urlUser.ReplaceAllLiteralString(s, "//"+redacted+"@")
 	return strings.ReplaceAll(s, "##[", "#?[")
+}
+
+// IsHidden reports whether r shows nothing or changes how other text is shown.
+func IsHidden(r rune) bool {
+	return !unicode.IsGraphic(r) || r == utf8.RuneError || unicode.In(r, invisibleGraphic...)
 }
 
 // maxPrefix is more than the constant start of any token. A token of the same

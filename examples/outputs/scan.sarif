@@ -120,10 +120,10 @@
               }
             },
             {
-              "id": "gha-prt-secrets",
-              "name": "pull_request_target job with secret access",
+              "id": "gha-prt-checkout",
+              "name": "pull_request_target job that checks out the pull request",
               "shortDescription": {
-                "text": "pull_request_target job with secret access"
+                "text": "pull_request_target job that checks out the pull request"
               },
               "fullDescription": {
                 "text": "pull_request_target job checks out and can run the pull request's code with the base repository's token and secrets"
@@ -142,7 +142,7 @@
               }
             },
             {
-              "id": "gha-self-hosted-pr",
+              "id": "gha-self-hosted-prt",
               "name": "Self-hosted runner on pull request workflows",
               "shortDescription": {
                 "text": "Self-hosted runner on pull request workflows"
@@ -400,11 +400,11 @@
           }
         },
         {
-          "ruleId": "gha-prt-secrets",
+          "ruleId": "gha-prt-checkout",
           "ruleIndex": 5,
           "level": "error",
           "message": {
-            "text": "pull_request_target job with secret access at key jobs.build: CRITICAL (5 points). pull_request_target job checks out and can run the pull request's code with the base repository's token and secrets (base 5)."
+            "text": "pull_request_target job that checks out the pull request at key jobs.build: CRITICAL (5 points). pull_request_target job checks out and can run the pull request's code with the base repository's token and secrets (base 5)."
           },
           "locations": [
             {
@@ -420,7 +420,7 @@
             }
           ],
           "partialFingerprints": {
-            "tokencensus/v1": "ca01bf1e02fc45c2"
+            "tokencensus/v1": "ef62681b4c7c0c22"
           },
           "properties": {
             "severity": "CRITICAL",
@@ -594,7 +594,7 @@
           }
         },
         {
-          "ruleId": "gha-self-hosted-pr",
+          "ruleId": "gha-self-hosted-prt",
           "ruleIndex": 6,
           "level": "error",
           "message": {
@@ -614,7 +614,7 @@
             }
           ],
           "partialFingerprints": {
-            "tokencensus/v1": "3ddeafa545a4658c"
+            "tokencensus/v1": "55d0432091e7a990"
           },
           "properties": {
             "severity": "HIGH",

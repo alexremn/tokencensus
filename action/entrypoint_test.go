@@ -180,6 +180,7 @@ func TestInputsBecomeTheArgumentsOfScanAndCheck(t *testing.T) {
 		"home":                {map[string]string{"TC_HOME": "true"}, "--repo . --ci", "--fail-on high"},
 		"no ci":               {map[string]string{"TC_CI": "false"}, "--no-home --repo .", "--fail-on high"},
 		"providers":           {map[string]string{"TC_PROVIDERS": "aws,github"}, "--no-home --repo . --ci --providers aws,github", "--fail-on high"},
+		"no ignore file":      {map[string]string{"TC_IGNORE": "false"}, "--no-home --repo . --ci --no-ignore", "--fail-on high"},
 		"max-age":             {map[string]string{"TC_MAX_AGE": "90"}, "--no-home --repo . --ci", "--fail-on high --max-age 90"},
 		"fail-world-readable": {map[string]string{"TC_FAIL_WORLD_READABLE": "true"}, "--no-home --repo . --ci", "--fail-on high --fail-world-readable"},
 		"fail-on":             {map[string]string{"TC_FAIL_ON": "critical"}, "--no-home --repo . --ci", "--fail-on critical"},
@@ -200,7 +201,7 @@ func TestInputsBecomeTheArgumentsOfScanAndCheck(t *testing.T) {
 }
 
 func TestAnInvalidChoiceFailsBeforeAnythingRunsAndIsNotEchoed(t *testing.T) {
-	for _, name := range []string{"TC_CI", "TC_HOME", "TC_FAIL_WORLD_READABLE", "TC_SUMMARY"} {
+	for _, name := range []string{"TC_CI", "TC_HOME", "TC_IGNORE", "TC_FAIL_WORLD_READABLE", "TC_SUMMARY"} {
 		for _, value := range []string{"", "TRUE", "true\n", "::error::injected"} {
 			t.Run(name+"="+value, func(t *testing.T) {
 				got := newSandbox(t).run(t, map[string]string{name: value})

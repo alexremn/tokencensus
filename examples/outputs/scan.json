@@ -17,7 +17,8 @@
     "high": 4,
     "medium": 6,
     "low": 1,
-    "total": 17
+    "total": 17,
+    "ignored": 0
   },
   "findings": [
     {
@@ -50,10 +51,10 @@
       "git": "tracked"
     },
     {
-      "id": "ca01bf1e02fc45c2",
+      "id": "ef62681b4c7c0c22",
       "kind": "posture",
-      "rule": "gha-prt-secrets",
-      "title": "pull_request_target job with secret access",
+      "rule": "gha-prt-checkout",
+      "title": "pull_request_target job that checks out the pull request",
       "severity": "CRITICAL",
       "points": 5,
       "reasons": [
@@ -220,9 +221,9 @@
       "git": "tracked"
     },
     {
-      "id": "3ddeafa545a4658c",
+      "id": "55d0432091e7a990",
       "kind": "posture",
-      "rule": "gha-self-hosted-pr",
+      "rule": "gha-self-hosted-prt",
       "title": "Self-hosted runner on pull request workflows",
       "severity": "HIGH",
       "points": 4,
@@ -492,11 +493,13 @@
       "git": "none"
     }
   ],
+  "ignored": [],
   "skipped": [
     {
       "path": "repo/ops/.env",
       "reason": "symlink",
       "scope": "repo"
     }
-  ]
+  ],
+  "unused_ignores": []
 }

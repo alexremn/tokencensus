@@ -59,11 +59,53 @@ func orNone(s string) string {
 	return s
 }
 
-func location(f finding.Finding) string {
-	if f.Line == 0 {
-		return f.Path
+func location(f finding.Finding) string { return atLine(f.Path, f.Line) }
+
+func atLine(path string, line int) string {
+	if line == 0 {
+		return path
 	}
-	return f.Path + ":" + strconv.Itoa(f.Line)
+	return path + ":" + strconv.Itoa(line)
+}
+
+// emptyScan starts the sentence of a scan without findings.
+func emptyScan(r finding.Report) string {
+	if len(r.Ignored) > 0 {
+		return "Only ignored credentials found in: "
+	}
+	return "No credentials found in: "
+}
+
+// totals is "2 findings" and what the ignore files did. It names no path of a
+// finding and no key: the Action shows it to everybody.
+func totals(r finding.Report) string {
+	s := count(len(r.Findings), "finding")
+	if n := len(r.Ignored); n > 0 {
+		s += fmt.Sprintf(" · %d ignored", n)
+	}
+	if n := len(r.Unused); n == 1 {
+		s += " · 1 ignore entry without effect"
+	} else if n > 1 {
+		s += fmt.Sprintf(" · %d ignore entries without effect", n)
+	}
+	if where, ok := badIgnoreFile(r); ok {
+		s += " · ignore file not valid" + where
+	}
+	return s
+}
+
+// badIgnoreFile reports whether an ignore file has a mistake, and where the
+// first one is: " (line 3)", or "" when that is not known.
+func badIgnoreFile(r finding.Report) (where string, ok bool) {
+	for _, skip := range r.Skipped {
+		if skip.Reason == finding.SkipBadIgnore {
+			if skip.Line > 0 {
+				where = fmt.Sprintf(" (line %d)", skip.Line)
+			}
+			return where, true
+		}
+	}
+	return "", false
 }
 
 // prefix marks the safe prefix as the start of something longer.
