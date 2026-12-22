@@ -38,7 +38,12 @@ func TestEveryFindingGetsTheInstructionThatIsTrueForIt(t *testing.T) {
 		awsTemporary    = "AWS ends temporary credentials within 36 hours; another S3-compatible service may keep them longer. If they may still be valid, revoke the active sessions of the role they belong to (IAM > Roles > Revoke sessions); for a user's session token, attach a deny policy on `aws:TokenIssueTime`."
 		npm             = "`npm token revoke <id>` (the id is in `npm token list`); create a granular token; check recent publishes."
 		pypi            = "Delete the token in PyPI account settings; create a project-scoped token; check recent releases."
-		google          = "Delete or regenerate the key in the Google Cloud console (APIs & Services > Credentials); restrict the new key."
+		google          = "Delete or regenerate the key in the Google Cloud console (APIs & Services > Credentials), or in Google AI Studio if it was made there; restrict the new key."
+		bedrock         = "Deactivate the key in the Amazon Bedrock console (API keys > Actions), create a new one or move to short-term keys, check CloudTrail for its use, delete it."
+		bedrockShort    = "It ends twelve hours after it was made at the latest. If it may still be valid, end the session that made it, or attach a policy that denies `bedrock:CallWithBearerToken`; then find out how it reached this file."
+		gitlabOther     = "Reset or revoke the token in GitLab, in the settings of the user, project, group or application it belongs to; update this file."
+		slackSession    = "Sign out of every Slack session of this user, the current one included: one of them is the session that this token belongs to. Then sign in again."
+		slackApp        = "Revoke the token in the app's settings (Basic Information > App-Level Tokens), generate a new one, update this file."
 		stripe          = "Roll the key in the Stripe dashboard (Developers > API keys)."
 		slack           = "Revoke the token (`auth.revoke`, or the app's settings) and reinstall the app."
 		inURL           = "Change the password or token embedded in this URL at the service it belongs to; keep it out of the URL."
@@ -118,6 +123,17 @@ func TestEveryFindingGetsTheInstructionThatIsTrueForIt(t *testing.T) {
 		{"npm-token", "npm", local, pat, npm},
 		{"pypi-token", "pypi", local, pat, pypi},
 		{"slack-token", "dotenv", local, apiKey, slack},
+		{"slack-session-token", "dotenv", local, oauth, slackSession},
+		{"slack-app-token", "cursor", mcp, apiKey, slackApp},
+		{"gitlab-trigger-token", "gitlab-ci", ci, pat, gitlabOther},
+		{"gitlab-agent-token", "dotenv", local, pat, gitlabOther},
+		{"gitlab-scim-token", "dotenv", local, pat, gitlabOther},
+		{"gitlab-oauth-app-secret", "dotenv", local, apiKey, gitlabOther},
+		{"gitlab-feed-token", "dotenv", local, pat, gitlabOther},
+		{"gitlab-incoming-mail-token", "dotenv", local, pat, gitlabOther},
+		{"gitlab-feature-flags-token", "dotenv", local, pat, gitlabOther},
+		{"aws-bedrock-api-key", "dotenv", local, apiKey, bedrock},
+		{"aws-bedrock-api-key-short-term", "dotenv", local, apiKey, bedrockShort},
 		{"stripe-live-key", "dotenv", local, apiKey, stripe},
 		{"private-key", "dotenv", local, apiKey, privateKey},
 		{"private-key", "codex", mcp, apiKey, privateKey},

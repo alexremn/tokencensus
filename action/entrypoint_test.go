@@ -318,8 +318,8 @@ func TestAPolicyWithoutAGateFailsBeforeAnythingRuns(t *testing.T) {
 
 			got := newSandbox(t).run(t, env)
 
-			if got.code != 1 || got.output != "" {
-				t.Errorf("exit code = %d, want 1 and no outputs, got:\n%s", got.code, got.output)
+			if got.code != 1 || got.output != "exit-code=1\n" {
+				t.Errorf("exit code = %d, want 1 and only the exit code, got:\n%s", got.code, got.output)
 			}
 			wantCalls(t, got)
 			if !strings.Contains(got.log, "fail-on") || !strings.Contains(got.log, name) {
@@ -366,8 +366,8 @@ func TestAnUnsafeSarifPathFailsBeforeAnythingRuns(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			got := newSandbox(t).run(t, map[string]string{"TC_SARIF_FILE": value})
 
-			if got.code != 1 || got.output != "" {
-				t.Errorf("exit code = %d, want 1 and no outputs, got:\n%s", got.code, got.output)
+			if got.code != 1 || got.output != "exit-code=1\n" {
+				t.Errorf("exit code = %d, want 1 and only the exit code, got:\n%s", got.code, got.output)
 			}
 			wantCalls(t, got)
 		})
@@ -557,12 +557,16 @@ func TestExitCodeOfTheGateIsReturnedAndWrittenToTheOutput(t *testing.T) {
 		output string
 		calls  int
 	}{
-		"clean":          {nil, 0, "exit-code=0\n", 3},
-		"violations":     {map[string]string{"STUB_CHECK_EXIT": "2"}, 2, "exit-code=2\n", 3},
-		"check fails":    {map[string]string{"STUB_CHECK_EXIT": "1"}, 1, "exit-code=1\n", 3},
-		"no gate":        {map[string]string{"TC_FAIL_ON": "", "STUB_CHECK_EXIT": "2"}, 0, "exit-code=0\n", 2},
-		"scan fails":     {map[string]string{"STUB_SCAN_EXIT": "1"}, 1, "", 1},
-		"no summary set": {map[string]string{"GITHUB_STEP_SUMMARY": ""}, 0, "exit-code=0\n", 2},
+		"clean":           {nil, 0, "exit-code=0\n", 3},
+		"violations":      {map[string]string{"STUB_CHECK_EXIT": "2"}, 2, "exit-code=2\n", 3},
+		"check fails":     {map[string]string{"STUB_CHECK_EXIT": "1"}, 1, "exit-code=1\n", 3},
+		"check is killed": {map[string]string{"STUB_CHECK_EXIT": "137"}, 1, "exit-code=1\n", 3},
+		"check crashes":   {map[string]string{"STUB_CHECK_EXIT": "2", "STUB_CHECK": "fatal error: out of memory\n"}, 1, "exit-code=1\n", 3},
+		"no gate":         {map[string]string{"TC_FAIL_ON": "", "STUB_CHECK_EXIT": "2"}, 0, "exit-code=0\n", 2},
+		"scan fails":      {map[string]string{"STUB_SCAN_EXIT": "1"}, 1, "exit-code=1\n", 1},
+		"scan crashes":    {map[string]string{"STUB_SCAN_EXIT": "2"}, 1, "exit-code=1\n", 1},
+		"wrong input":     {map[string]string{"TC_CI": "maybe"}, 1, "exit-code=1\n", 0},
+		"no summary set":  {map[string]string{"GITHUB_STEP_SUMMARY": ""}, 0, "exit-code=0\n", 2},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -578,6 +582,22 @@ func TestExitCodeOfTheGateIsReturnedAndWrittenToTheOutput(t *testing.T) {
 				t.Errorf("%d calls, want %d", len(got.calls), tt.calls)
 			}
 		})
+	}
+}
+
+// In bash 3.2, a variable that is not set ends a script that has an EXIT trap
+// with status 0.
+func TestAScriptThatStopsEarlyIsNeverASuccess(t *testing.T) {
+	for _, exit := range []string{"0", "2"} {
+		s := newSandbox(t)
+		stub := strings.Replace(stubTokencensus, `"scan "*" -o sarif")`, `"scan "*" -o sarif") kill -TERM "$PPID"; exit `+exit+`;;`+"\n  x)", 1)
+		writeFile(t, s.binary, stub, 0o755)
+
+		got := s.run(t, nil)
+
+		if got.code != 1 || !strings.HasSuffix(got.output, "exit-code=1\n") {
+			t.Errorf("exit code %d, outputs:\n%s", got.code, got.output)
+		}
 	}
 }
 

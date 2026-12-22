@@ -62,9 +62,19 @@ var shapes = []shape{
 	{"gitlab-ci-job-token", "glcbt-", "", urlSafe, 24},
 	{"gitlab-deploy-token", "gldt-", "", urlSafe, 20},
 	{"gitlab-pat", "glpat-", "", urlSafe, 20},
+	{"gitlab-trigger-token", "glptt-", "", alnum, 40},
+	{"gitlab-agent-token", "glagent-", "", urlSafe, 50},
+	{"gitlab-scim-token", "glsoat-", "", urlSafe, 20},
+	{"gitlab-oauth-app-secret", "gloas-", "", urlSafe, 64},
+	{"gitlab-feed-token", "glft-", "", urlSafe, 20},
+	{"gitlab-incoming-mail-token", "glimt-", "", urlSafe, 25},
+	{"gitlab-feature-flags-token", "glffct-", "", urlSafe, 20},
 	{"aws-access-key-id", "AKIA", "", upper + "234567", 16},
 	{"aws-temporary-access-key-id", "ASIA", "", upper + "234567", 16},
+	{"aws-bedrock-api-key", "ABSK", "QmVkcm9ja0FQSUtleS", base64Al, 110},
+	{"aws-bedrock-api-key-short-term", "bedrock-api-key-", "YmVkcm9jay5hbWF6b25hd3MuY29t", base64Al, 400},
 	{"google-api-key", "AIza", "", urlSafe, 35},
+	{"google-api-key", "AQ.", "Ab", urlSafe, 48},
 	{"huggingface-token", "hf_", "", letters, 34},
 	{"perplexity-api-key", "pplx-", "", alnum, 48},
 	{"groq-api-key", "gsk_", "", alnum, 52},
@@ -72,6 +82,9 @@ var shapes = []shape{
 	{"npm-token", "npm_", "", alnum, 36},
 	{"pypi-token", "pypi-", "AgEIcHlw" + "aS5vcmc", urlSafe, 120},
 	{"slack-token", "xox", "b-", alnum, 40},
+	{"slack-session-token", "xoxc-", "", alnum, 64},
+	{"slack-session-token", "xoxd-", "", alnum, 80},
+	{"slack-app-token", "xapp-", "1-", alnum, 64},
 	{"stripe-live-key", "sk_live_", "", alnum, 24},
 	{"stripe-live-key", "rk_live_", "", alnum, 24},
 	{"private-key", "-----BEGIN", "", base64Al, 512}, // the PEM lines are added by privateKey
@@ -362,6 +375,12 @@ func (f *fixture) homeTools() {
 	f.find("~/.config/gh/hosts.yml", "github.com.users.me.oauth_token", "github-oauth-token", user)
 	f.find("~/.config/gh/hosts.yml", "ghe.internal", "keychain-login", "")
 
+	windowsHosts, cursorLogin := f.token("github-oauth-token"), f.shapeless("Cursor login", 40)
+	f.files["home/AppData/Roaming/GitHub CLI/hosts.yml"] = "github.com:\n  oauth_token: " + windowsHosts + "\n"
+	f.files["home/.config/cursor/auth.json"] = object("refreshToken", cursorLogin)
+	f.find("~/AppData/Roaming/GitHub CLI/hosts.yml", "github.com.oauth_token", "github-oauth-token", windowsHosts)
+	f.find("~/.config/cursor/auth.json", "refreshToken", "generic-secret", cursorLogin)
+
 	rsa := object("d", f.shapeless("runner private key", 300))
 	digest := sha256.Sum256([]byte(rsa))
 	f.files["home/actions-runner/.credentials_rsaparams"] = rsa
@@ -476,6 +495,14 @@ func (f *fixture) repository() {
 	f.find("repo/"+redactedPAT+"/.mcp.json", "K", pat, unparsable)
 	f.skips = append(f.skips, "repo/"+redactedPAT+"/.mcp.json parse_error")
 
+	settings, server, inShell := f.shapeless("Claude Code project setting", 40), f.shapeless("VS Code MCP server", 40), f.shapeless("direnv", 40)
+	f.files["repo/.claude/settings.json"] = object("env", map[string]any{"API_KEYS": settings})
+	f.files["repo/.vscode/mcp.json"] = object("servers", map[string]any{"s": map[string]any{"env": map[string]any{"API_KEY_ALICE": server}}})
+	f.files["repo/.envrc"] = "export API_KEY_PRD=" + inShell + "\n"
+	f.find("repo/.claude/settings.json", "env.API_KEYS", "generic-secret", settings)
+	f.find("repo/.vscode/mcp.json", "servers.s.env.API_KEY_ALICE", "possible-secret", server)
+	f.find("repo/.envrc", "API_KEY_PRD", "generic-secret", inShell)
+
 	windows := f.token("openrouter-api-key")
 	f.files["repo/windows/.env"] = utf16LE("ROUTER=" + windows + "\r\n")
 	f.find("repo/windows/.env", "ROUTER", "openrouter-api-key", windows)
@@ -493,7 +520,7 @@ func (f *fixture) repository() {
 	const workflow = "repo/.github/workflows/ci.yml"
 	first, second, commented := f.token(pat), f.token("gitlab-pat"), f.token("slack-token")
 	f.files[workflow] = "on: pull_request_target\npermissions: write-all\njobs:\n  " + f.stray(workflow, pat) + ":\n    runs-on: self-hosted\n" +
-		"    steps:\n    - uses: actions/checkout@v4\n      with: {ref: '${{ github.head_ref }}'}\n" +
+		"    steps:\n    - uses: actions/checkout@v4.1.0\n      with: {ref: '${{ github.head_ref }}'}\n" +
 		"    - run: |\n        export A=" + first + "\n        export B=" + second + "\n" +
 		"  # SLACK_TOKEN: " + commented + "\n  dump:\n    runs-on: ubuntu-latest\n    steps: [{run: \"echo '${{ toJSON(secrets) }}'\"}]\n"
 	f.find(workflow, "(comment)", "slack-token", commented)

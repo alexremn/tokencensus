@@ -23,10 +23,30 @@ func scanProjectMCP(s *source) {
 	}
 }
 
-func scanProjectCursor(s *source) {
-	for _, rel := range s.files {
-		if isCursorMCP(rel) {
-			s.scanMCPFile(rel, finding.ClassMCPEnv)
+// scanProject returns a scanner for the projectFiles in one directory.
+func scanProject(dir string) func(*source) {
+	parse := parseJSON
+	if dir == ".gemini" || dir == ".vscode" { // these tools accept comments
+		parse = parseJSONC
+	}
+	return func(s *source) {
+		hint := classify.Hint{}
+		if s.group == finding.GroupMCP {
+			hint.Class = finding.ClassMCPEnv
+		}
+		for _, rel := range s.files {
+			path := filepath.Join(s.dir, rel) // the root itself can be such a directory
+			if !isProjectFile(path) || filepath.Base(filepath.Dir(path)) != dir {
+				continue
+			}
+			f := s.open(rel, hint)
+			switch {
+			case f == nil:
+			case filepath.Ext(rel) == ".toml":
+				f.readTOML()
+			default:
+				f.walkAll(f.tree(parse))
+			}
 		}
 	}
 }

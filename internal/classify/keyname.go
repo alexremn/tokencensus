@@ -16,7 +16,8 @@ var (
 	digitBoundary = regexp.MustCompile(`([0-9])([A-Z][a-z])`)
 	keyWord       = regexp.MustCompile(`[a-z0-9]+`)
 	// qualifier words at the end of a name do not change what it names.
-	qualifier = regexp.MustCompile(`^(base|value|val|prod|production|dev|development|readonly|staging|live|test|old|new|primary|secondary|backup|v[1-9]|[0-9]+)$`)
+	qualifier = regexp.MustCompile("^(base|value|val|prod|prd|production|dev|development|readonly|staging|stage|stg|qa|uat|sandbox|live|test|old|new|" +
+		"current|previous|primary|secondary|backup|personal|base64|b64|hex|v[1-9]|[0-9]+)$")
 )
 
 // words splits a key name: "oauth2Token" gives oauth2, token.
@@ -44,6 +45,22 @@ var keyQualifiers = wordSet("api access secret private auth encryption signing m
 // MISTRAL_KEY or KEY. There are more vendors than a list can hold, and such a name is
 // also used for what is no secret, so there the value decides: see isGenerated and isIdentifier.
 const otherKey = "other key"
+
+const (
+	// severalSecrets is the secretWord of a name in the plural, such as API_KEYS.
+	// TOKENS can also be a number or a list of words, so its value must look random.
+	severalSecrets = "several secrets"
+	// longerName is the secretWord of a name that goes on behind a secret's name,
+	// such as API_KEY_ALICE. There the value decides, as for otherKey.
+	longerName = "longer name"
+)
+
+// aboutSecret are the words behind a secret's name that make it the name of
+// something else: an attribute of the secret, or a "token" of a blockchain.
+var aboutSecret = wordSet("id ids name names url uri endpoint host file path dir header helper var env ref arn type kind format " +
+	"method algorithm version hash hashes digest checksum sha sha1 sha256 sha512 md5 fingerprint thumbprint salt prefix suffix " +
+	"length size count limit max min per ttl age expiry expires expiration date issuer audience scope scopes user username " +
+	"template address contract mint program table bucket sid kid uid uuid guid pub cert certificate bcrypt")
 
 // quietKeyWords are the words of a "key" that is no secret even when its value
 // is random: it identifies something (idempotency, kms), or every browser gets it.
@@ -91,17 +108,43 @@ func secretWord(ws []string) string {
 	for n > 0 && (qualifier.MatchString(ws[n-1]) || isVendor(ws[n-1])) {
 		n--
 	}
-	switch {
-	case n == 0, ws[n-1] == "key" && n > 1 && isPublicWord(ws[n-2]): // GITHUB_SECRET_PUBLIC_KEY
+	if n == 0 {
 		return ""
-	case secretWords[ws[n-1]]:
+	}
+	last := strings.TrimSuffix(ws[n-1], "s")
+	isPlural := last != ws[n-1]
+	isNamedKey := last == "key" && (n > 1 && keyQualifiers[ws[n-2]] || slices.ContainsFunc(ws, isVendor))
+	switch {
+	case secretWords[ws[n-1]]: // before the plural: pass, credentials
 		return ws[n-1]
-	case ws[n-1] == "key" && (n > 1 && keyQualifiers[ws[n-2]] || slices.ContainsFunc(ws, isVendor)):
+	case last == "key" && n > 1 && isPublicWord(ws[n-2]): // GITHUB_SECRET_PUBLIC_KEY
+		return ""
+	case isPlural && (isNamedKey || secretWords[last]):
+		return severalSecrets
+	case isNamedKey:
 		return "key"
-	case ws[n-1] == "key" && !slices.ContainsFunc(ws, func(w string) bool { return quietKeyWords[w] }):
+	case last == "key" && slices.ContainsFunc(ws, func(w string) bool { return quietKeyWords[w] }):
+		return ""
+	case last == "key":
 		return otherKey
+	case goesOnBehindSecret(ws[:n]):
+		return longerName
 	}
 	return ""
+}
+
+// goesOnBehindSecret reports whether words that do not end in a secret's name
+// hold one, and no word behind it says that they name something else. "auth",
+// "bearer", "pass" and "pat" do not count: they begin names of much else.
+func goesOnBehindSecret(ws []string) bool {
+	for i, w := range ws {
+		one := strings.TrimSuffix(w, "s")
+		isSecret := one == "key" && i > 0 && (keyQualifiers[ws[i-1]] || isVendor(ws[i-1])) || secretWords[w] || secretWords[one]
+		if isSecret && !slices.Contains([]string{"auth", "authorization", "bearer", "pass", "pat"}, w) {
+			return !slices.ContainsFunc(ws[i+1:], func(w string) bool { return aboutSecret[w] || quietKeyWords[w] })
+		}
+	}
+	return false
 }
 
 func isVendor(word string) bool {
@@ -109,12 +152,29 @@ func isVendor(word string) bool {
 	return ok
 }
 
+var (
+	// listItem matches an element of a list such as "a, b" or ["a","b"], or the whole of another value.
+	listItem  = regexp.MustCompile(`[^][,;|"'\s]+`)
+	itemLabel = regexp.MustCompile(`^[A-Za-z0-9_-]{1,20}[:=]`) // "alice:" of alice:a,bob:b
+)
+
+// holdsSecret reports whether an element of a list looks like a secret.
+func holdsSecret(list string) bool {
+	return slices.ContainsFunc(listItem.FindAllString(list, -1), func(item string) bool {
+		return isLiteral(item) && isGenerated(item) && !isIdentifier(item) && !isIdentifier(itemLabel.ReplaceAllString(item, ""))
+	})
+}
+
 // isNamedSecret reports whether a key with these words names a secret and v is one.
 func isNamedSecret(ws []string, v string) bool {
+	word := secretWord(ws)
+	if word == severalSecrets || word == longerName {
+		return holdsSecret(v)
+	}
 	if !isLiteral(v) || repeatsKey(v, ws) {
 		return false
 	}
-	switch secretWord(ws) {
+	switch word {
 	case "":
 		return false
 	case "auth", "authorization", "credential", "credentials", "creds":
@@ -132,7 +192,7 @@ func isNamedSecret(ws []string, v string) bool {
 func isPublicByDesign(p pattern, match string, ws []string) bool {
 	switch p.rule {
 	case ruleGoogleAPIKey:
-		return slices.Contains(ws, "public") && (slices.Contains(ws, "firebase") || slices.Contains(ws, "maps"))
+		return p.prefix == "AIza" && slices.Contains(ws, "public") && (slices.Contains(ws, "firebase") || slices.Contains(ws, "maps"))
 	case ruleJWT:
 		return (slices.Contains(ws, "anon") || slices.Contains(ws, "publishable")) && !isServiceRole(match)
 	}

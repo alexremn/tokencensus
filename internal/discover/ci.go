@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/alexremn/tokencensus/internal/classify"
@@ -44,6 +45,10 @@ func (f *file) posture(at *place, line int, rule, title string, base int, why st
 // a pull request.
 func (f *file) checkWorkflow(doc *node) {
 	triggers := triggersOf(doc)
+	// Events that can be about a pull request and on which actions/checkout refuses nothing.
+	other := slices.ContainsFunc(triggers, func(event string) bool {
+		return slices.Contains([]string{"issue_comment", "workflow_dispatch", "repository_dispatch", "workflow_call"}, event)
+	})
 	target := slices.Contains(triggers, "pull_request_target")
 	pullRequest := target || slices.Contains(triggers, "pull_request")
 	secretInEnv := usesSecret(doc.get("env")) // which every job gets
@@ -56,7 +61,7 @@ func (f *file) checkWorkflow(doc *node) {
 			inherits = inherits || job.get("permissions") == nil
 			f.checkPermissions(job, at)
 			if target {
-				f.checkTargetJob(job, secretInEnv, at, line)
+				f.checkTargetJob(job, secretInEnv, at, line, other)
 			}
 			if pullRequest {
 				f.checkRunner(job, at, target)
@@ -105,10 +110,10 @@ func stringsOf(n *node) []string {
 
 // checkTargetJob reports a job that runs on pull_request_target, with the base
 // repository's rights, and has secrets or code of the pull request.
-func (f *file) checkTargetJob(job *node, secretInEnv bool, at *place, line int) {
+func (f *file) checkTargetJob(job *node, secretInEnv bool, at *place, line int, otherEvent bool) {
 	const rule, title = "gha-prt-secrets", "pull_request_target job with secret access"
 	switch {
-	case checksOutHead(job):
+	case checksOutHead(job, otherEvent):
 		f.posture(at, line, rule, title, 5,
 			"pull_request_target job checks out and can run the pull request's code with the base repository's token and secrets")
 	case secretInEnv, usesSecret(job), job.get("environment") != nil, job.get("uses") != nil && job.get("secrets") != nil:
@@ -122,21 +127,102 @@ var (
 	fetchesHead  = regexp.MustCompile(`gh pr checkout|\bgit\b[^\n;&|]*\b(fetch|checkout|pull)\b[^\n;&|]*\bpull/[^\n;&|]*/(head|merge)\b`)
 	shellComment = regexp.MustCompile(`(?m)^[ \t]*#.*$`)
 	headRef      = regexp.MustCompile(`github\.event\.pull_request\.head\.|github\.head_ref|merge_commit_sha|refs/pull/`)
+
+	// actions/checkout refuses these refs, whatever the repository is.
+	refusedRef = regexp.MustCompile(`^\$\{\{\s*github\.event\.pull_request\.(?:head\.sha|merge_commit_sha)\s*(?:\|\|\s*github\.(?:sha|ref)\s*)?\}\}$|^refs/pull/`)
+	// With another ref it refuses only the fork by its full name, and not another
+	// repository of the same author. These are the fork, or a repository that the
+	// author cannot choose: none given, the base, or one of a fixed owner.
+	safeRepository = regexp.MustCompile(`^(?:` +
+		`|\$\{\{\s*github\.(?:repository|event\.repository\.full_name|event\.pull_request\.base\.repo\.full_name)\s*\}\}` +
+		`|\$\{\{\s*github\.event\.pull_request\.head\.repo\.full_name\s*(?:\|\|\s*github\.repository\s*)?\}\}` +
+		`|\$\{\{\s*github\.event\.pull_request\.head\.(?:repo\.owner|user)\.login\s*\}\}/\$\{\{\s*github\.event\.pull_request\.head\.repo\.name\s*\}\}` +
+		`|(?:[a-z0-9_.-]+|\$\{\{\s*github\.repository_owner\s*\}\})/.+)$`)
+	// pullNumber is a ref that is empty on an event that is not of a pull request.
+	pullNumber = regexp.MustCompile(`^refs/pull/\$\{\{\s*github\.event\.(?:pull_request\.)?number\s*\}\}/(?:head|merge)$`)
 )
 
-func checksOutHead(job *node) bool {
+// checksOutHead reports whether a job gets the code of a pull request.
+// otherEvent says that the job also runs where actions/checkout never refuses it.
+func checksOutHead(job *node, otherEvent bool) bool {
 	for _, step := range job.get("steps").elements() {
 		run := shellComment.ReplaceAllString(step.get("run").text(), "")
 		if fetchesHead.MatchString(strings.ReplaceAll(run, "\\\n", " ")) {
 			return true
 		}
-		// GitHub compares both without regard to case.
-		uses, ref := strings.ToLower(step.get("uses").text()), strings.ToLower(step.get("with").get("ref").text())
-		if strings.HasPrefix(uses, "actions/checkout@") && headRef.MatchString(ref) {
+		// GitHub compares all of this without regard to case.
+		uses := step.get("uses")
+		version, ok := strings.CutPrefix(strings.ToLower(uses.text()), "actions/checkout@")
+		if !ok {
+			continue
+		}
+		with := step.get("with")
+		ref, repository := strings.ToLower(strings.TrimSpace(input(with, "ref"))), strings.ToLower(strings.TrimSpace(input(with, "repository")))
+		if !headRef.MatchString(ref) && !headRef.MatchString(repository) {
+			continue
+		}
+		optOut := strings.ToLower(strings.TrimSpace(input(with, "allow-unsafe-pr-checkout"))) // can be an expression
+		isOtherFork := !refusedRef.MatchString(ref) && !safeRepository.MatchString(repository)
+		isUnguarded := otherEvent && strings.Contains(ref, "refs/pull/") && !pullNumber.MatchString(ref)
+		isOptedOut := optOut != "" && optOut != "false"
+		if isOptedOut || isUnguarded || isOtherFork || !refusesForks(version, uses.comment) {
 			return true
 		}
 	}
 	return false
+}
+
+// input returns an input of an action as text.
+func input(with *node, name string) string {
+	if with.is(nodeMap) {
+		for i, key := range with.keys {
+			if strings.EqualFold(key, name) {
+				return with.vals[i].text()
+			}
+		}
+	}
+	return ""
+}
+
+// guardedMinor is the first minor version of each major version of
+// actions/checkout that refuses to check out a fork on pull_request_target
+// unless allow-unsafe-pr-checkout is set. v1 has none; v7 and later always do.
+var guardedMinor = map[int]int{2: 8, 3: 7, 4: 4, 5: 1, 6: 1}
+
+var (
+	versionTag     = regexp.MustCompile(`^v([0-9]{1,4})(?:\.([0-9]{1,4})(?:\.[0-9]+)?)?$`)
+	commitSHA      = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	versionComment = regexp.MustCompile(`^#\s*(?:tag=|actions/checkout@)?(v[0-9]+(?:\.[0-9]+)*)(?:\s|$)`) // as Dependabot writes it: "@<sha> # v7.0.1"
+)
+
+// refusesForks reports whether a version of actions/checkout, in lower case, is
+// known to refuse the code of a fork. A commit does not tell its version, but
+// the comment behind it does.
+func refusesForks(version, comment string) bool {
+	isCommit := commitSHA.MatchString(version)
+	if isCommit {
+		version = ""
+		if m := versionComment.FindStringSubmatch(comment); m != nil {
+			version = m[1]
+		}
+	}
+	if version == "main" {
+		return true
+	}
+	m := versionTag.FindStringSubmatch(version)
+	if m == nil {
+		return false
+	}
+	major, _ := strconv.Atoi(m[1])
+	minor, err := strconv.Atoi(m[2])
+	first, isOld := guardedMinor[major]
+	switch {
+	case !isOld:
+		return major >= 7
+	case err != nil: // "v4" moves with every release; a commit that was once "v4" does not
+		return !isCommit
+	}
+	return minor >= first
 }
 
 var (
