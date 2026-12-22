@@ -178,7 +178,11 @@ the root of the repository:
 - **An entry accepts a place, not a value.** Another value of the same kind in the same place is accepted too, and so is
   a second token in the same value. With the key `(comment)` or `(other text)`, the place is any comment or any other text of
   the file. A token of a known kind has a rule of its own, so a real `ghp_...` behind `JWT_SECRET` is reported again
-  when the entry is for `generic-secret`. A workflow that gets riskier has another rule too.
+  when the entry is for `generic-secret`.
+- **An entry for a setting covers what its rule covers.** A job that starts to check out the pull request, or that moves to
+  a riskier runner or trigger, gets another `gha-prt-*`, `gha-self-hosted-*` or `gha-custom-runner-*` rule and is reported again.
+  An entry for `gha-write-all` stays in effect when the triggers of the workflow change, also to `pull_request_target`, and one
+  for `mcp-unpinned-endpoint` when the server changes from an unpinned package to an `http` address.
 - `scan` and `check` say how many findings were ignored, and `scan -o json` lists them with their reasons. They are
   neither in SARIF nor in the keyspan export.
 - Entries without effect are listed, so that you can correct or remove them. One for a workflow has no effect without `--ci`,
