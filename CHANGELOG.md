@@ -4,6 +4,35 @@ What changed in each release.
 
 ## [Unreleased]
 
+These changes find more. A `check` that passed can fail now.
+
+### Added
+
+- Names that were missed. `API_KEY_PRD`, `ENCRYPTION_KEY_BASE64` and the like count as `API_KEY` and
+  `ENCRYPTION_KEY` do. A name in the plural, such as `API_KEYS` or `AUTH_TOKENS`, does too when its value looks
+  randomly generated. A name that goes on behind the name of a secret, such as `API_KEY_ALICE`, is then a
+  `possible-secret`, which is MEDIUM at most; the secret key or session token of AWS stays what it is.
+- Eleven more kinds of token: Amazon Bedrock API keys, long-term and short-term; Slack app-level tokens and
+  browser sessions; GitLab trigger, agent, SCIM, feed, incoming email and feature flags tokens and OAuth
+  application secrets. The `AQ.` keys that Google AI Studio makes since May 2026 are Google API keys.
+- More files: in a repository `.claude/settings.json`, `.claude/settings.local.json`, `.codex/config.toml`,
+  `.gemini/settings.json` and `.vscode/mcp.json`; `.envrc` in a repository and in the home directory; the login of
+  Cursor's CLI on Linux and Windows and of the GitHub CLI on Windows.
+- A `pull_request_target` job that checks out only the `repository` of the fork, without a `ref`, is found.
+
+### Changed
+
+- A `pull_request_target` job whose `actions/checkout` refuses the code of forks is no longer CRITICAL. That is
+  what its releases do since June 2026, unless `allow-unsafe-pr-checkout` is set. Such a job is MEDIUM when it has
+  secrets, so it does not fail a `check` with the default `--fail-on high`.
+
+### Fixed
+
+- Two tokens glued together in a path are redacted whole. Of a JSON Web Token behind another token, a part was shown.
+- The Action sets its output `exit-code` to 1 also when it fails before the gate, as documented, and when it is
+  interrupted. A crash of the gate is an error, 1, and no policy violation, 2.
+- GitLab runner and job tokens with a "." in them are read whole, so that two of them are not taken for one.
+
 ## [0.2.0] - 2026-12-20
 
 ### Changed

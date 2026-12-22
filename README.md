@@ -161,17 +161,18 @@ check: FAIL · 10 violations (10 fail-on, 0 max-age, 0 world-readable, 0 not-ins
 
 | Group | Places |
 | --- | --- |
-| AI tools | config files (JSON, YAML, TOML, `.env`) directly in `~/.claude`, `~/.codex`, `~/.cursor`, `~/.opencode`, `~/.config/opencode`, `~/.local/share/opencode`, `~/.continue`, `~/.windsurf`, `~/.codeium/windsurf` and `~/.aider`; `~/.claude.json`; `~/.aider*` config files; `~/.config/gh/hosts.yml` |
-| MCP servers | `claude_desktop_config.json` of Claude Desktop, `~/.cursor/mcp.json`, `.mcp.json` and `.cursor/mcp.json` anywhere in a repository, and the servers configured in the files above: environment, headers, arguments and URLs |
-| Local | `.env` and `.env.*` in the home directory and anywhere in a repository, `.npmrc` in both, `~/.aws/credentials`, `~/.kube/config`, `~/.pypirc`, `~/.netrc` |
+| AI tools | config files (JSON, YAML, TOML, `.env`) directly in `~/.claude`, `~/.codex`, `~/.cursor`, `~/.opencode`, `~/.config/opencode`, `~/.local/share/opencode`, `~/.continue`, `~/.windsurf`, `~/.codeium/windsurf` and `~/.aider`; `~/.claude.json`; `~/.aider*` config files; the login of Cursor's CLI in `~/.config/cursor/auth.json` and of the GitHub CLI in `~/.config/gh/hosts.yml`, on Windows both below `AppData/Roaming`; anywhere in a repository `.claude/settings.json`, `.claude/settings.local.json`, `.codex/config.toml` and `.gemini/settings.json` |
+| MCP servers | `claude_desktop_config.json` of Claude Desktop, `~/.cursor/mcp.json`, `.mcp.json`, `.cursor/mcp.json` and `.vscode/mcp.json` anywhere in a repository, and the servers configured in the files above: environment, headers, arguments and URLs |
+| Local | `.env`, `.env.*` and `.envrc` in the home directory and anywhere in a repository, `.npmrc` in both, `~/.aws/credentials`, `~/.kube/config`, `~/.pypirc`, `~/.netrc` |
 | CI (`--ci`) | in a repository: `.github/workflows/*.yml` and `*.yaml`, `.gitlab-ci.yml`, and the files of a runner installed at its root; in the home directory: the login files of a runner in `~/actions-runner` (`.runner`, `.credentials`, `.credentials_rsaparams`) and `~/.gitlab-runner/config.toml` |
 
-A credential is recognised by its shape (35 known kinds of token), as a password or token in a
+A credential is recognised by its shape (46 known kinds of token), as a password or token in a
 URL, or by a key name such as `DB_PASSWORD` or `apiKey` with a literal value. A name that only ends in
-`KEY`, such as `MISTRAL_KEY`, is a possible secret when its value looks randomly generated. References such as
+`KEY`, such as `MISTRAL_KEY`, or that goes on behind the name of a secret, such as `API_KEY_ALICE`, is a possible
+secret when its value looks randomly generated. A name in the plural, such as `API_KEYS`, needs such a value too. References such as
 `${VAR}`, `${{ secrets.X }}`, `op://...` or `encrypted:...` are not findings. A known token is found
 anywhere in a file that is read: in a comment its key is `(comment)`, and in a place where no
-credential belongs, such as the line `GITHUB_TOKEN: ghp_...` of an `.env` file, it is `(other text)`.
+credential belongs, such as the line `GITHUB_TOKEN: ghp_...` of an `.env` file or a comment in JSON, it is `(other text)`.
 An AWS access key id (`AKIA...`) and the secret key next to it are two findings, because each can be
 found without the other.
 
@@ -183,9 +184,16 @@ runs a package or image without an exact version: none, `latest` or a range. The
 `pipx run`, and `docker` or `podman` with `run` or `container run`, also behind `env` without options or as the first
 command of one `sh -c`, `bash -lc` or `cmd /c`.
 
-The check for a checkout of the pull request is a heuristic. It knows `actions/checkout` with a `ref`
-that names the head or the merge commit, `gh pr checkout`, and `git fetch`, `git pull` or
+The check for a checkout of the pull request is a heuristic. It knows `actions/checkout` with a `ref` or
+`repository` that names the head or the merge commit, `gh pr checkout`, and `git fetch`, `git pull` or
 `git checkout` of `pull/<number>/head` or `/merge`. Code that arrives in another way is not noticed.
+Since June 2026 `actions/checkout`
+[refuses the code of a fork](https://github.blog/changelog/2026-06-18-safer-pull_request_target-defaults-for-github-actions-checkout/)
+in such a job, so a checkout by v7 or later, by 2.8, 3.7, 4.4, 5.1, 6.1 or later, or by a tag such as `v4` is not
+flagged, unless it sets `allow-unsafe-pr-checkout`, builds the name of the `repository` from other fields of the pull
+request, or takes `refs/pull/...` in a workflow that also runs on `issue_comment`, `workflow_dispatch`,
+`repository_dispatch` or `workflow_call`, where nothing is refused. For a commit, the comment behind it (`# v4.4.0`) tells the version. Without one, or with only `# v4`, the
+checkout is flagged.
 
 A link in a repository is followed when its target is in the repository too. One that leads out is
 never opened: it is listed as not inspected, with the reason `symlink`. An absolute link counts as
@@ -206,14 +214,14 @@ Every score is a sum, and every report shows its terms.
 | Condition, for credentials | Points |
 | --- | --- |
 | expired | 1 in total, whatever else is true |
-| file not modified for longer than the credential can live: 24 hours for `ghs_` tokens, 36 for `ASIA` key ids, 184 days for `ghr_` tokens | 1 in total: taken for expired |
+| file not modified for longer than the credential can live: 12 hours for `bedrock-api-key-` keys, 24 for `ghs_` tokens, 36 for `ASIA` key ids, 184 days for `ghr_` tokens | 1 in total: taken for expired |
 | expires within 24 hours | -1 |
 | file in the home directory is readable by the group or everyone | +1 |
 | no known expiry, and 90 to 179 days old | +1 |
 | no known expiry, and 180 days or older | +2 |
 | file is tracked by git | +2 |
 | the same value is in two or more files of the home directory, or of the repositories | +1 |
-| possible secret: only a name that ends in `KEY` and a random-looking value speak for it | no more than 3 in total |
+| possible secret: only its key name and a random-looking value speak for it | no more than 3 in total |
 
 5 or more points are CRITICAL, 4 HIGH, 2 and 3 MEDIUM, 1 LOW. So a possible secret, rule `possible-secret`, never
 fails `check` with the default `--fail-on high`. Age does not count for GitLab job tokens, AWS
@@ -251,7 +259,7 @@ a path, so a workflow that has the old one needs an edit by hand.
 | `sarif-file` | in the runner's temp directory | where to write SARIF; the same rule as for `path` |
 | `binary` | | a prebuilt tokencensus instead of a build |
 
-Outputs: `exit-code` of the gate, and `sarif-file`.
+Outputs: `exit-code`, which is that of the gate, or 1 when the Action itself failed, and `sarif-file`.
 
 The log and the step summary of a public repository are public. By default both show only
 counts. **`summary: full` publishes the paths and key names of live credentials**; do not use it
@@ -284,10 +292,9 @@ is refused.
     in a keychain are reported as `login` where a config file shows them; those of Codex and Cursor are not.
   - `~/.aws/config`, `~/.aws/sso/cache`, `~/.aws/cli/cache`, `~/.config/gcloud`, `~/.ssh`,
     `~/.docker/config.json`, `~/.git-credentials`, `~/.config/anthropic` (the `ant` CLI),
-    `~/.config/github-copilot`, `~/.gemini`, `~/actions-runner/.env`, shell history and rc files, transcripts and logs of AI tools.
-  - In a repository: `.envrc`, `.env-prod`, `.env_local`, `prod.env`, `.vscode/mcp.json`,
-    `.claude/settings*.json`, a `config.toml` that is no GitLab runner config, git history, and everything
-    in `node_modules`, `vendor`, `build`, `dist` and similar directories. None of this is listed as skipped.
+    `~/.config/github-copilot`, `~/.gemini`, the user settings of VS Code, `~/actions-runner/.env`, shell history and rc files, transcripts and logs of AI tools.
+  - In a repository: `.env-prod`, `.env_local`, `prod.env`, a `config.toml` at its root that is no GitLab
+    runner config, git history, and everything in `node_modules`, `vendor`, `build`, `dist` and similar directories. None of this is listed as skipped.
   - Files that a config only refers to (`tokenFile`, `client-key`, `envFile`, `{file:...}`).
 - A secret without a known shape is found only where a key name or the place says that it is one: as
   `DB_PASSWORD=...`, not as `DB_PASSWORD: ...` in an `.env` file.
@@ -301,8 +308,8 @@ Write a value that contains `example`, end the file name in `.example`, or refer
 Placeholders with digits or mixed case (`changeme123`) and settings (`SHOW_PASSWORD=disabled`) are reported
 too. A file's mode is its own: a `0644` file in a `0700` directory counts as readable by everyone.
 
-A random-looking value under a name that only ends in `KEY` can be harmless as well, and is then a possible secret
-of MEDIUM at most: a cache key, digest or commit SHA (`CACHE_KEY=v1-deps-<md5>`), a key that every browser gets
+A random-looking value under a name that only ends in `KEY`, or that goes on behind the name of a secret, can be
+harmless as well, and is then a possible secret of MEDIUM at most: a cache key, digest or commit SHA (`CACHE_KEY=v1-deps-<md5>`), a key that every browser gets
 (reCAPTCHA, Pusher, Algolia search, Segment, Amplitude), the id of a document (Figma, Google Sheets) or of an
 access key, a PGP fingerprint, the public key of a WireGuard peer.
 
@@ -314,13 +321,19 @@ access key, a PGP fingerprint, the public key of a WireGuard peer.
 - A value under a key name, unless it has 8 to 4096 characters, no spaces and not only digits. In
   `~/.netrc`, `~/.aws/credentials` and `~/.kube/config` this does not apply. A value with fewer than five
   different characters is missed everywhere.
-- Under a name that only ends in `KEY`, such as `MISTRAL_KEY`: a value with fewer than 20 letters and digits,
+- Under a name that only ends in `KEY`, such as `MISTRAL_KEY`, that is in the plural, such as `API_KEYS`, or that goes
+  on behind the name of a secret, such as `API_KEY_ALICE`: a value with fewer than 20 letters and digits,
   or one that looks like words, such as a passphrase or a key made of letters only. One in fifty random keys
   can look like that too. Nor is a UUID reported, though some services issue them as keys, a path, or a
   value that starts with `sha256:`, `AAAA` (SSH host key), `age1`, `pk.eyJ` (Mapbox), `pk_test_` or
-  `pk_live_`. No value is reported when the name has the word `ANON`, `SITE`, `SENTRY`, `POSTHOG`, `KMS`,
-  `IDEMPOTENCY`, `PUBLIC` or `PUBLISHABLE`, or the value has one of the last two. `API_KEY`, `SECRET_KEY`,
+  `pk_live_`, an address on a blockchain (`0x` and 40 digits), or a value with the word `public` or
+  `publishable`. A name that only ends in `KEY` is also passed over when it has the word `ANON`, `SITE`, `SENTRY`,
+  `POSTHOG`, `KMS`, `IDEMPOTENCY`, `PUBLIC` or `PUBLISHABLE`. `API_KEY`, `SECRET_KEY`,
   `ENCRYPTION_KEY` and the keys of vendors that tokencensus knows do not need a random value.
+- Under a name that goes on behind the name of a secret with a word that tells what it holds instead, such as `ID`,
+  `NAME`, `URL`, `HASH`, `HEADER` or `ADDRESS`, and under one that goes on behind `AUTH`, `AUTHORIZATION`,
+  `BEARER`, `PASS` or `PAT`.
+- In `.envrc`, a value or a URL password that the shell puts together, such as `prefix$NAME`.
 - A value that repeats its key name (`SIGNING_KEY=signing-key`), unless it has a word like `secret`,
   `password` or `token`, and a URL password that equals the user name on a loopback address or a host without a
   dot, also when that is a production host (`postgres:postgres@prod-db`).

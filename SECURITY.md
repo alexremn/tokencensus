@@ -91,6 +91,8 @@ uploads it.
 - **Values are in memory.** While a file is parsed, its values are in the memory of the
   process. They are not zeroed afterwards. Whoever can read the memory of the process, a
   core dump or swap can read them, and can usually read the files as well.
+- **The comment behind a commit is trusted.** `actions/checkout@<commit> # v7.0.1` is taken for that
+  version. Whoever may change a workflow can write a comment that hides a checkout of a fork.
 - **Fingerprints are per run.** Equal fingerprints mean equal values within one report.
   They cannot be compared between two reports.
 - **There is a window between checking a file and opening it.** tokencensus refuses

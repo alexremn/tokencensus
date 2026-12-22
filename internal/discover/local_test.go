@@ -57,7 +57,8 @@ func TestDotenvFilesAreReadInHomeAndEveryRepoDirectory(t *testing.T) {
 		".envrc": "DB_PASSWORD=" + shapeless(), "sub/.env": "DB_PASSWORD=" + shapeless(),
 	}),
 		"~/.env:1 DB_PASSWORD | generic-secret | dotenv local | api_key unknown",
-		"~/.env.local:1 AWS_SECRET_ACCESS_KEY | aws-secret-access-key | dotenv local | cloud_key aws")
+		"~/.env.local:1 AWS_SECRET_ACCESS_KEY | aws-secret-access-key | dotenv local | cloud_key aws",
+		"~/.envrc:1 DB_PASSWORD | generic-secret | dotenv local | api_key unknown")
 	assertFindings(t, scanRepo(t, tree{
 		"a/b/.env":  "DATABASE_URL=postgres://app:" + shapeless() + "@db/app",
 		".env.prod": "STRIPE_KEY=" + "sk_" + "live_" + body(alnum, 24),

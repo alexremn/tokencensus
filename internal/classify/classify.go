@@ -32,6 +32,7 @@ type Hint struct {
 	Base        int           // base points when no pattern decides; default 2
 	Why         string        // reason for Base when no pattern decides; default "secret of unknown type"
 	PatternOnly bool          // disable the key-name tier and the URL tier (CI YAML, example files)
+	Shell       bool          // a shell expands the value: what it puts together was not written down by anybody
 }
 
 // Token is the safe description of one credential. It holds no byte of the value.
@@ -83,7 +84,7 @@ func (in *Inspector) Inspect(value string, h Hint) (Token, bool) {
 	if strings.Contains(v, "://") {
 		// A URL without a credential in it is never a secret by its key name.
 		secret, ok := urlSecret(v, keyWords)
-		if !ok {
+		if !ok || h.Shell && shellExpansion.MatchString(secret) {
 			return Token{}, false
 		}
 		h.Rule, h.Title = "url-credential", "Credential embedded in a URL"
@@ -91,7 +92,7 @@ func (in *Inspector) Inspect(value string, h Hint) (Token, bool) {
 		return in.fromHint(secret, h), true
 	}
 	// A placeholder with the shape of a token is one under any key name.
-	if placeholder {
+	if placeholder || h.Shell && shellExpansion.MatchString(v) {
 		return Token{}, false
 	}
 	if isNamedSecret(keyWords, v) || h.Known && !isPlaceholder(v) {
@@ -155,6 +156,8 @@ func (in *Inspector) fromHint(secret string, h Hint) Token {
 			d = Token{Rule: "aws-session-token", Title: "AWS session token", Base: 2, Why: "temporary STS credentials"}
 		case !h.Known && secretWord(ws) == otherKey:
 			d = Token{Rule: "possible-secret", Title: "Possible secret", Base: 1, Why: "random-looking value under a name that only ends in \"key\""}
+		case !h.Known && secretWord(ws) == longerName:
+			d = Token{Rule: "possible-secret", Title: "Possible secret", Base: 1, Why: "random-looking value under a name that has the name of a secret in it"}
 		case slices.Contains(ws, "refresh"):
 			d.Base = 3
 		}

@@ -4,6 +4,7 @@ package discover
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -40,8 +41,10 @@ func (f *file) lineComment(text string, line int) string {
 	return text
 }
 
-// readDotenv inspects the assignments of an environment file.
+// readDotenv inspects the assignments of an environment file. A shell runs an
+// .envrc, and expands what is not in single quotes.
 func (f *file) readDotenv() {
+	isShell := filepath.Base(f.rel) == ".envrc"
 	lines := f.lines()
 	for i := 0; i < len(lines); i++ {
 		m := dotenvLine.FindStringSubmatch(lines[i])
@@ -51,7 +54,9 @@ func (f *file) readDotenv() {
 		}
 		at := (*place)(nil).child(m[1])
 		value, taken := f.dotenvValue(m[2], lines, i)
-		f.inspect(at, value, i+1, 1, f.hintAt(at))
+		h := f.hintAt(at)
+		h.Shell = isShell && !strings.HasPrefix(strings.TrimSpace(m[2]), "'")
+		f.inspect(at, value, i+1, 1, h)
 		i += taken
 	}
 }

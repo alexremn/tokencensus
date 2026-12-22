@@ -9,6 +9,7 @@ const (
 	toolCodex      = "codex"
 	toolCursor     = "cursor"
 	toolOpencode   = "opencode"
+	toolVSCode     = "vscode"
 )
 
 const providerOpenAI = "openai"
@@ -31,9 +32,14 @@ var registry = []struct {
 	{tool: "windsurf", group: finding.GroupAICLI, scope: finding.ScopeHome, run: scanWindsurf},
 	{tool: "gh", group: finding.GroupAICLI, scope: finding.ScopeHome, run: scanGitHubCLI},
 
+	{tool: toolClaudeCode, group: finding.GroupAICLI, scope: finding.ScopeRepo, run: scanProject(".claude")},
+	{tool: toolCodex, group: finding.GroupAICLI, scope: finding.ScopeRepo, run: scanProject(".codex")},
+	{tool: "gemini", group: finding.GroupAICLI, scope: finding.ScopeRepo, run: scanProject(".gemini")},
+
 	{tool: "claude-desktop", group: finding.GroupMCP, scope: finding.ScopeHome, run: scanClaudeDesktop},
 	{tool: "project-mcp", group: finding.GroupMCP, scope: finding.ScopeRepo, run: scanProjectMCP},
-	{tool: toolCursor, group: finding.GroupMCP, scope: finding.ScopeRepo, run: scanProjectCursor},
+	{tool: toolCursor, group: finding.GroupMCP, scope: finding.ScopeRepo, run: scanProject(".cursor")},
+	{tool: toolVSCode, group: finding.GroupMCP, scope: finding.ScopeRepo, run: scanProject(".vscode")},
 
 	{tool: "dotenv", group: finding.GroupLocal, run: scanDotenv},
 	{tool: "aws-cli", group: finding.GroupLocal, scope: finding.ScopeHome, run: scanAWS},

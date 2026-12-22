@@ -75,7 +75,7 @@ func TestPullRequestTargetJobsWithSecrets(t *testing.T) {
 	}
 	const target, secret = "on: pull_request_target", "    env: {X: \"${{ secrets.DEPLOY_KEY }}\"}\n"
 	checkout := func(ref string) string {
-		return "    steps:\n    - uses: actions/checkout@v4\n      with: {ref: \"" + ref + "\"}\n"
+		return "    steps:\n    - uses: actions/checkout@v4.1.0\n      with: {ref: \"" + ref + "\"}\n"
 	}
 	const exposed, critical = "3 jobs.a gha-prt-secrets 3", "3 jobs.a gha-prt-secrets 5"
 	checkWorkflows(t, map[string]workflowCase{

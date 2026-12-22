@@ -33,7 +33,8 @@ const (
 type node struct {
 	line     int // 1-based line where the value starts
 	kind     nodeKind
-	str      string   // nodeString, or the text of a number
+	str      string   // nodeString, or the text of a number and, in YAML, of a boolean or the start of a text by its alias
+	comment  string   // the comment behind a text in YAML
 	literal  bool     // a YAML literal block: its lines are the lines after line
 	keys     []string // nodeMap: keys in file order
 	keyLines []int    // nodeMap: the lines of keys
@@ -59,7 +60,7 @@ func (n *node) entry(key string) (line int, value *node) {
 	return 0, nil
 }
 
-// text returns the text of a string or a number, or "".
+// text returns the text of a string, a number or a boolean in YAML, or "".
 func (n *node) text() string {
 	if n == nil {
 		return ""
@@ -82,6 +83,60 @@ func (n *node) is(kind nodeKind) bool {
 
 // errTooBig is the error for a file with too many or too deeply nested values.
 var errTooBig = errors.New("too many nodes")
+
+// parseJSONC is parseJSON for a file that can have comments and trailing commas.
+func parseJSONC(data []byte) ([]*node, error) {
+	return parseJSON(blankComments(data))
+}
+
+// blankComments returns JSON with spaces in place of its comments and trailing
+// commas, so that every value keeps its line. One pass: a hostile file can open
+// a comment at every other byte.
+func blankComments(data []byte) []byte {
+	out := bytes.Clone(data)
+	comma := -1 // a comma with nothing but space and comments behind it
+	for i := 0; i < len(out); i++ {
+		switch c := out[i]; {
+		case c == '"':
+			for i++; i < len(out) && out[i] != '"'; i++ {
+				if out[i] == '\\' {
+					i++
+				}
+			}
+			comma = -1
+		case c == '/' && i+1 < len(out) && (out[i+1] == '/' || out[i+1] == '*'):
+			end, isBlock := "\n", out[i+1] == '*'
+			if isBlock {
+				end = "*/"
+			}
+			length := bytes.Index(out[i+2:], []byte(end))
+			switch {
+			case length < 0:
+				length = len(out) - i
+			case isBlock:
+				length += 4
+			default:
+				length += 2
+			}
+			for j := i; j < i+length; j++ {
+				if out[j] != '\n' {
+					out[j] = ' '
+				}
+			}
+			i += length - 1
+		case c == ',':
+			comma = i
+		case c == ']' || c == '}':
+			if comma >= 0 {
+				out[comma] = ' '
+			}
+			comma = -1
+		case c != ' ' && c != '\t' && c != '\n':
+			comma = -1
+		}
+	}
+	return out
+}
 
 // parseJSON returns the tree of a file with one JSON value. The error must not
 // leave the package: it can quote the file.
@@ -207,6 +262,9 @@ func (f *file) yamlTree() []*node {
 	})
 }
 
+// maxAliasText keeps a file that repeats a long text by its alias from taking long.
+const maxAliasText = 256
+
 func fromYAML(y *yaml.Node, depth int, nodes *int) (*node, error) {
 	if *nodes++; *nodes > maxNodes || depth > maxDepth {
 		return nil, errTooBig
@@ -237,8 +295,17 @@ func fromYAML(y *yaml.Node, depth int, nodes *int) (*node, error) {
 			}
 			n.items = append(n.items, v)
 		}
+	case yaml.AliasNode: // is no nodeString: the text is inspected where it is written
+		if y.Alias.Kind == yaml.ScalarNode {
+			n.str, n.comment = y.Alias.Value[:min(len(y.Alias.Value), maxAliasText)], y.Alias.LineComment
+		}
 	case yaml.ScalarNode:
-		if tag := y.ShortTag(); tag != "!!bool" && tag != "!!null" {
+		n.comment = y.LineComment
+		switch y.ShortTag() {
+		case "!!null":
+		case "!!bool":
+			n.str = y.Value
+		default:
 			n.kind, n.str, n.literal = nodeString, y.Value, y.Style&yaml.LiteralStyle != 0
 		}
 	}
@@ -299,6 +366,9 @@ func (f *file) walk(n *node, at *place) {
 			p := at.child(n.keys[i])
 			if f.tool == toolClaudeCode && at.isProjects() {
 				p.name = "[…]" // a directory of the user's machine
+			}
+			if f.tool == toolVSCode && at == nil && p.key == "servers" {
+				p.servers, p.mcp = true, true
 			}
 			visit(v, p, n.keyLines[i])
 		}

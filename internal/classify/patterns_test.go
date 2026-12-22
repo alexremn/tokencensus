@@ -72,9 +72,19 @@ func patternRows() []row {
 		pat("gitlab-ci-job-token", "GitLab CI/CD job token", "gitlab", run, "glcbt-", 1, "valid for one job", "glcbt-", body(20, urlSafe, 24)),
 		pat("gitlab-deploy-token", "GitLab deploy token", "gitlab", token, "gldt-", 3, "static deploy token", "gldt-", body(21, urlSafe, 20)),
 		pat("gitlab-pat", "GitLab access token", "gitlab", token, "glpat-", 4, "personal, project or group token; scope unknown offline", "glpat-", body(22, urlSafe, 20)),
+		pat("gitlab-trigger-token", "GitLab pipeline trigger token", "gitlab", token, "glptt-", 3, "starts pipelines of its project", "glptt-", body(158, "0123456789abcdef", 40)),
+		pat("gitlab-agent-token", "GitLab agent for Kubernetes token", "gitlab", token, "glagent-", 4, "connects as the agent of a Kubernetes cluster", "glagent-", body(159, urlSafe, 50)),
+		pat("gitlab-scim-token", "GitLab SCIM token", "gitlab", token, "glsoat-", 4, "manages the members of a group", "glsoat-", body(160, urlSafe, 20)),
+		pat("gitlab-oauth-app-secret", "GitLab OAuth application secret", "gitlab", api, "gloas-", 3, "secret of an OAuth application", "gloas-", body(161, urlSafe, 64)),
+		pat("gitlab-feed-token", "GitLab feed token", "gitlab", token, "glft-", 2, "reads the feeds and calendars of its user; does not expire", "glft-", body(162, urlSafe, 20)),
+		pat("gitlab-incoming-mail-token", "GitLab incoming email token", "gitlab", token, "glimt-", 2, "creates issues and merge requests as its user; does not expire", "glimt-", body(163, urlSafe, 25)),
+		pat("gitlab-feature-flags-token", "GitLab feature flags client token", "gitlab", token, "glffct-", 2, "reads the feature flags of its project", "glffct-", body(164, urlSafe, 20)),
 		pat("aws-access-key-id", "AWS access key ID (long-term)", "aws", cloud, "AKIA", 2, "identifier of a long-term key; the secret is the paired secret access key", "AKIA", body(23, base32, 16)),
 		pat("aws-temporary-access-key-id", "AWS access key ID (temporary)", "aws", cloud, "ASIA", 1, "identifier of temporary STS credentials", "ASIA", body(24, base32, 16)),
+		pat("aws-bedrock-api-key", "Amazon Bedrock API key (long-term)", "aws", api, "ABSK", 3, "long-term key of an IAM user; lives until the date set for it, if any", "ABSK"+"QmVkcm9ja0FQSUtleS", body(147, alnum+"+/", 110)+"="),
+		pat("aws-bedrock-api-key-short-term", "Amazon Bedrock API key (short-term)", "aws", api, "bedrock-api-key-", 1, "short-term key: twelve hours at most", "bedrock-api-key-"+"YmVkcm9jay5hbWF6b25hd3MuY29t", body(148, alnum+"+/", 400)+"=="),
 		pat("google-api-key", "Google API key", "google", api, "AIza", 3, "static API key (Gemini, Maps, ...)", "AIza", body(25, urlSafe, 35)),
+		pat("google-api-key", "Google API key", "google", api, "AQ.", 3, "authorization key: acts as a service account of a Google Cloud project", "AQ.", "Ab"+body(146, urlSafe, 48)),
 		pat("huggingface-token", "Hugging Face access token", "huggingface", api, "hf_", 3, "static access token", "hf_", body(26, lower+upper, 34)),
 		pat("perplexity-api-key", "Perplexity API key", "perplexity", api, "pplx-", 3, static, "pplx-", body(27, alnum, 48)),
 		pat("groq-api-key", "Groq API key", "groq", api, "gsk_", 3, static, "gsk_", body(28, alnum, 52)),
@@ -82,6 +92,9 @@ func patternRows() []row {
 		pat("npm-token", "npm access token", "npm", token, "npm_", 4, "can publish packages", "npm_", body(30, alnum, 36)),
 		pat("pypi-token", "PyPI upload token", "pypi", token, "pypi-", 4, "can publish packages", "pypi-", "AgEIcHlw"+"aS5vcmc"+body(31, urlSafe, 120)),
 		pat("slack-token", "Slack token", "slack", api, "xox", 3, "workspace token", "xoxb-", body(32, digits, 12)+"-"+body(32, alnum, 24)),
+		pat("slack-session-token", "Slack browser session token", "slack", oauth, "xoxc-", 3, "session of a signed-in user, together with the xoxd cookie", "xoxc-", body(149, digits, 12)+"-"+body(152, alnum, 64)),
+		pat("slack-session-token", "Slack browser session cookie", "slack", oauth, "xoxd-", 3, "cookie of a signed-in user: acts as that user", "xoxd-", body(153, alnum, 40)+"%2F"+body(154, alnum, 40)+"%3D"),
+		pat("slack-app-token", "Slack app-level token", "slack", api, "xapp-", 3, "app-level token: does not expire by default", "xapp-", "1-A"+body(155, upper+digits, 10)+"-"+body(156, digits, 13)+"-"+body(157, "0123456789abcdef", 64)),
 		pat("stripe-live-key", "Stripe live key", "stripe", api, "sk_live_", 4, "live payment key", "sk_live_", body(34, alnum, 24)),
 		pat("stripe-live-key", "Stripe live key", "stripe", api, "rk_live_", 4, "live payment key", "rk_live_", body(145, alnum, 24)),
 		pem,
@@ -100,8 +113,8 @@ func TestEveryPatternRowIsRecognisedInEveryWrapping(t *testing.T) {
 	for _, r := range rows {
 		rules[r.want.Rule] = true
 	}
-	if len(rules) != 35 { // the README names this number
-		t.Fatalf("%d kinds of token, want 35", len(rules))
+	if len(rules) != 46 { // the README names this number
+		t.Fatalf("%d kinds of token, want 46", len(rules))
 	}
 	wrappings := map[string]func(string) string{
 		"bare":          func(v string) string { return v },

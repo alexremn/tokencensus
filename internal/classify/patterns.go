@@ -26,7 +26,8 @@ type pattern struct {
 	prefix                string
 	marker                string         // literal every match starts with; "" when there is none
 	re                    *regexp.Regexp // finds the token in a value
-	redact                *regexp.Regexp // removes it from text
+	redact                *regexp.Regexp // finds it in text that is shown, where it can be glued to other text
+	tail                  *regexp.Regexp // what can be the rest of it, or of another token, up to a separator
 	base                  int
 	why                   string
 }
@@ -34,23 +35,25 @@ type pattern struct {
 // row builds a pattern; its arguments are in the column order of the table.
 func row(rule, title, provider string, class finding.Class, prefix, expr string, base int, why string) pattern {
 	// Redaction ignores word boundaries: in "-tghp_..." or "old_ghp_..." the
-	// token is glued to other text and must still go, and so must what follows
-	// it up to a separator: it can be the rest of a second token.
-	redact := strings.ReplaceAll(expr, `\b`, "") + `[A-Za-z0-9_-]*`
-	if rule == ruleInstallation {
-		redact = `ghs_([A-Za-z0-9]{36,}|[A-Za-z0-9.]+_eyJ)[A-Za-z0-9._-]*` // also one that is cut
-	}
-	if rule == ruleJWT {
-		redact += `(\.[A-Za-z0-9_-]+)*` // its parts are joined by dots
-	}
-	if rule == rulePrivateKey {
-		redact += `(?s:.*)` // expr matches the header only; the secret follows it
+	// token is glued to other text and must still go. Base64 can be URL-encoded.
+	redact := strings.NewReplacer(`\b`, "", `0-9+/`, `0-9%+/`).Replace(expr)
+	tail := `[A-Za-z0-9_-]*`
+	switch {
+	case rule == ruleInstallation:
+		redact = `ghs_([A-Za-z0-9]{36,}|[A-Za-z0-9.]+_eyJ)` // also one that is cut
+		tail = `[A-Za-z0-9._-]*`
+	case rule == ruleJWT || prefix == "AQ." || provider == "gitlab":
+		tail += `(\.[A-Za-z0-9_-]+)*` // parts that are joined by dots
+	case strings.Contains(redact, "%"):
+		tail = `[A-Za-z0-9%+/=_-]*`
+	case rule == rulePrivateKey:
+		tail = `(?s:.*)` // expr matches the header only; the secret follows it
 	}
 	redactRE := regexp.MustCompile(redact)
 	marker, _ := redactRE.LiteralPrefix()
 	return pattern{
 		rule: rule, title: title, provider: provider, class: class, prefix: prefix,
-		marker: marker, re: regexp.MustCompile(expr), redact: redactRE,
+		marker: marker, re: regexp.MustCompile(expr), redact: redactRE, tail: regexp.MustCompile(`^` + tail),
 		base: base, why: why,
 	}
 }
@@ -95,23 +98,45 @@ var patterns = []pattern{
 	row("github-refresh-token", "GitHub App refresh token", "github", finding.ClassOAuthToken, "ghr_",
 		`\bghr_[A-Za-z0-9]{36,}`, 3, "refresh token: mints new access tokens"),
 	row("gitlab-runner-token", "GitLab runner authentication token", "gitlab", finding.ClassRunnerToken, "glrt-",
-		`\bglrt-[A-Za-z0-9_-]{20,}`, 4, "a runner token receives every job's secrets"),
+		`\bglrt-[A-Za-z0-9_-]{20,}(\.[A-Za-z0-9_-]+)*`, 4, "a runner token receives every job's secrets"),
 	row("gitlab-runner-token", "GitLab runner authentication token", "gitlab", finding.ClassRunnerToken, "glrtr-",
-		`\bglrtr-[A-Za-z0-9_-]{20,}`, 4, "a runner token receives every job's secrets"),
+		`\bglrtr-[A-Za-z0-9_-]{20,}(\.[A-Za-z0-9_-]+)*`, 4, "a runner token receives every job's secrets"),
 	row("gitlab-runner-registration-token", "GitLab runner registration token", "gitlab", finding.ClassRunnerToken, "GR1348941",
 		`\bGR1348941[A-Za-z0-9_-]{20,}`, 4, "registers new runners"),
 	row("gitlab-ci-job-token", "GitLab CI/CD job token", "gitlab", finding.ClassRunnerToken, "glcbt-",
-		`\bglcbt-[A-Za-z0-9_-]{20,}`, 1, "valid for one job"),
+		`\bglcbt-[A-Za-z0-9_-]{20,}(\.[A-Za-z0-9_-]+)*`, 1, "valid for one job"),
 	row("gitlab-deploy-token", "GitLab deploy token", "gitlab", finding.ClassPAT, "gldt-",
 		`\bgldt-[A-Za-z0-9_-]{20,}`, 3, "static deploy token"),
 	row("gitlab-pat", "GitLab access token", "gitlab", finding.ClassPAT, "glpat-",
 		`\bglpat-[A-Za-z0-9_.-]{20,}`, 4, "personal, project or group token; scope unknown offline"),
+	row("gitlab-trigger-token", "GitLab pipeline trigger token", "gitlab", finding.ClassPAT, "glptt-",
+		`\bglptt-[A-Za-z0-9_-]{20,}`, 3, "starts pipelines of its project"),
+	row("gitlab-agent-token", "GitLab agent for Kubernetes token", "gitlab", finding.ClassPAT, "glagent-",
+		`\bglagent-[A-Za-z0-9_-]{20,}`, 4, "connects as the agent of a Kubernetes cluster"),
+	row("gitlab-scim-token", "GitLab SCIM token", "gitlab", finding.ClassPAT, "glsoat-",
+		`\bglsoat-[A-Za-z0-9_-]{20,}`, 4, "manages the members of a group"),
+	row("gitlab-oauth-app-secret", "GitLab OAuth application secret", "gitlab", finding.ClassAPIKey, "gloas-",
+		`\bgloas-[A-Za-z0-9_-]{20,}`, 3, "secret of an OAuth application"),
+	row("gitlab-feed-token", "GitLab feed token", "gitlab", finding.ClassPAT, "glft-",
+		`\bglft-[A-Za-z0-9_-]{20,}`, 2, "reads the feeds and calendars of its user; does not expire"),
+	row("gitlab-incoming-mail-token", "GitLab incoming email token", "gitlab", finding.ClassPAT, "glimt-",
+		`\bglimt-[A-Za-z0-9_-]{20,}`, 2, "creates issues and merge requests as its user; does not expire"),
+	row("gitlab-feature-flags-token", "GitLab feature flags client token", "gitlab", finding.ClassPAT, "glffct-",
+		`\bglffct-[A-Za-z0-9_-]{20,}`, 2, "reads the feature flags of its project"),
 	row("aws-access-key-id", "AWS access key ID (long-term)", "aws", finding.ClassCloudKey, "AKIA",
 		`\bAKIA[A-Z2-7]{16}\b`, 2, "identifier of a long-term key; the secret is the paired secret access key"),
 	row("aws-temporary-access-key-id", "AWS access key ID (temporary)", "aws", finding.ClassCloudKey, "ASIA",
 		`\bASIA[A-Z2-7]{16}\b`, 1, "identifier of temporary STS credentials"),
+	// Both forms of a Bedrock key begin with a constant in base64: "BedrockAPIKey-" and "bedrock.amazonaws.com".
+	row("aws-bedrock-api-key", "Amazon Bedrock API key (long-term)", "aws", finding.ClassAPIKey, "ABSK",
+		`\bABSKQmVkcm9ja0FQSUtleS[A-Za-z0-9+/]{80,}={0,2}`, 3, "long-term key of an IAM user; lives until the date set for it, if any"),
+	row("aws-bedrock-api-key-short-term", "Amazon Bedrock API key (short-term)", "aws", finding.ClassAPIKey, "bedrock-api-key-",
+		`\bbedrock-api-key-YmVkcm9jay5hbWF6b25hd3MuY29t[A-Za-z0-9+/_-]{20,}={0,2}`, 1, "short-term key: twelve hours at most"),
 	row(ruleGoogleAPIKey, "Google API key", "google", finding.ClassAPIKey, "AIza",
 		`\bAIza[A-Za-z0-9_-]{35}`, 3, "static API key (Gemini, Maps, ...)"),
+	// What Google AI Studio makes since May 2026.
+	row(ruleGoogleAPIKey, "Google API key", "google", finding.ClassAPIKey, "AQ.",
+		`\bAQ\.Ab[A-Za-z0-9_-]{40,}`, 3, "authorization key: acts as a service account of a Google Cloud project"),
 	row("huggingface-token", "Hugging Face access token", "huggingface", finding.ClassAPIKey, "hf_",
 		`\bhf_[A-Za-z]{34,}`, 3, "static access token"),
 	row("perplexity-api-key", "Perplexity API key", "perplexity", finding.ClassAPIKey, "pplx-",
@@ -126,6 +151,13 @@ var patterns = []pattern{
 		`\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,}`, 4, "can publish packages"),
 	row("slack-token", "Slack token", "slack", finding.ClassAPIKey, "xox",
 		`\bxox[abeoprs]-[0-9A-Za-z-]{20,}`, 3, "workspace token"),
+	// The web client's token and the cookie that goes with it, which is often URL-encoded.
+	row("slack-session-token", "Slack browser session token", "slack", finding.ClassOAuthToken, "xoxc-",
+		`\bxoxc-[0-9A-Za-z-]{20,}`, 3, "session of a signed-in user, together with the xoxd cookie"),
+	row("slack-session-token", "Slack browser session cookie", "slack", finding.ClassOAuthToken, "xoxd-",
+		`\bxoxd-[0-9A-Za-z%+/_-]{20,}={0,2}`, 3, "cookie of a signed-in user: acts as that user"),
+	row("slack-app-token", "Slack app-level token", "slack", finding.ClassAPIKey, "xapp-",
+		`\bxapp-[0-9]-[0-9A-Za-z-]{20,}`, 3, "app-level token: does not expire by default"),
 	row("stripe-live-key", "Stripe live key", "stripe", finding.ClassAPIKey, "sk_live_",
 		`\bsk_live_[A-Za-z0-9]{20,}`, 4, "live payment key"),
 	row("stripe-live-key", "Stripe live key", "stripe", finding.ClassAPIKey, "rk_live_",
@@ -187,6 +219,9 @@ func isPlaceholderMatch(p pattern, match string) bool {
 		if _, rest, _ := strings.Cut(body, "-"); isPlaceholderBody(rest) {
 			return true
 		}
+	}
+	if p.provider == "gitlab" {
+		body, _, _ = strings.Cut(body, ".") // "<token>.example" is a real one before other text
 	}
 	return isPlaceholderBody(body)
 }

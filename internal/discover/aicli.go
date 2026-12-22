@@ -65,8 +65,16 @@ func (s *source) scanCodexLogin(rel string) {
 	f.walkAll(f.tree(parseJSON))
 }
 
+// scanCursor reads Cursor's own directory and the file where its CLI keeps a
+// login on Linux and on Windows. What else is next to that file is not read: one
+// is the history of prompts.
 func scanCursor(s *source) {
 	s.scanConfigDirs(".cursor")
+	for _, dir := range []string{filepath.Join(".config", "cursor"), filepath.Join("AppData", "Roaming", "Cursor")} {
+		if f := s.open(filepath.Join(dir, "auth.json"), classify.Hint{Class: finding.ClassOAuthToken}); f != nil {
+			f.walkAll(f.tree(parseJSON))
+		}
+	}
 }
 
 func scanOpencode(s *source) {
@@ -246,7 +254,12 @@ func (f *file) readAiderConfig() {
 // scanGitHubCLI reads the hosts of gh. A host without a token in the file has
 // its token in the OS keyring.
 func scanGitHubCLI(s *source) {
-	f := s.open(filepath.Join(".config", "gh", "hosts.yml"), classify.Hint{Provider: "github", Class: finding.ClassOAuthToken})
+	s.scanGitHubHosts(filepath.Join(".config", "gh", "hosts.yml"))
+	s.scanGitHubHosts(filepath.Join("AppData", "Roaming", "GitHub CLI", "hosts.yml"))
+}
+
+func (s *source) scanGitHubHosts(rel string) {
+	f := s.open(rel, classify.Hint{Provider: "github", Class: finding.ClassOAuthToken})
 	if f == nil {
 		return
 	}

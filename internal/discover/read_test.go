@@ -149,7 +149,8 @@ func TestSymlinkLoopsEndTheScan(t *testing.T) {
 	}
 	res := scan(t, repoOptions(dir))
 	assertFindings(t, res, "sub/.env:1 GITHUB_TOKEN | github-pat-classic | dotenv local | pat github")
-	assertSkipped(t, res, finding.Skip{Path: ".env", Reason: finding.SkipRead})
+	assertSkipped(t, res, finding.Skip{Path: ".claude/settings.json", Reason: finding.SkipRead},
+		finding.Skip{Path: ".claude/settings.local.json", Reason: finding.SkipRead}, finding.Skip{Path: ".env", Reason: finding.SkipRead})
 
 	assertSkipped(t, scan(t, discover.Options{Home: dir}),
 		finding.Skip{Path: "~/.claude", Reason: finding.SkipRead}, finding.Skip{Path: "~/.env", Reason: finding.SkipRead})

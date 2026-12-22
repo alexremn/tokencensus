@@ -4,6 +4,7 @@ package classify
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -28,17 +29,52 @@ var urlUser = regexp.MustCompile(`//[^/\s]+@`)
 // invalid UTF-8 become "?"; "##[" is broken up, because the GitHub Actions runner
 // obeys "##[add-mask]x" anywhere in a line.
 func Clean(s string) string {
-	for _, p := range patterns {
-		s = p.redact.ReplaceAllLiteralString(s, p.prefix+redacted)
-	}
 	s = strings.Map(func(r rune) rune {
 		if !unicode.IsGraphic(r) || r == utf8.RuneError || unicode.In(r, invisibleGraphic...) {
 			return '?'
 		}
 		return r
-	}, s)
+	}, redactTokens(s))
 	s = urlUser.ReplaceAllLiteralString(s, "//"+redacted+"@")
 	return strings.ReplaceAll(s, "##[", "#?[")
+}
+
+// maxPrefix is more than the constant start of any token. A token of the same
+// kind that begins further before the end of a match ends where the match does.
+const maxPrefix = 64
+
+// redactTokens replaces every token shape. All rows look at the whole text, and
+// only then is anything replaced: tokens can be glued together, and what follows
+// one is then the start of the next. The cost is linear in the length of s.
+func redactTokens(s string) string {
+	type span struct {
+		pattern
+		start, end int
+	}
+	var spans []span
+	for _, p := range patterns {
+		for from := 0; from < len(s); {
+			at := p.redact.FindStringIndex(s[from:])
+			if at == nil {
+				break
+			}
+			start, end := from+at[0], from+at[1]
+			spans = append(spans, span{p, start, end})
+			from = max(start+1, end-maxPrefix)
+		}
+	}
+	slices.SortStableFunc(spans, func(a, b span) int { return a.start - b.start })
+	var b strings.Builder
+	done := 0
+	for _, sp := range spans {
+		if done == 0 || sp.start > done {
+			b.WriteString(s[done:sp.start] + sp.prefix + redacted)
+		}
+		done = max(done, sp.end)
+		done += len(sp.tail.FindString(s[done:]))
+	}
+	b.WriteString(s[done:])
+	return b.String()
 }
 
 // invisibleGraphic are characters that count as graphic but show nothing. Runs

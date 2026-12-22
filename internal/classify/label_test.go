@@ -59,6 +59,38 @@ func TestTokensGluedTogetherAreRedactedWhole(t *testing.T) {
 	}
 }
 
+// The end of one token must not hide the start of the next one, whatever
+// characters their kinds allow.
+func TestEveryPairOfTokensGluedTogetherIsRedactedWhole(t *testing.T) {
+	rows := patternRows()
+	for _, first := range rows {
+		for _, second := range rows {
+			if first.want.Rule == "private-key" || second.want.Rule == "private-key" { // nothing can follow the one, and the other has line breaks
+				continue
+			}
+			for _, glue := range []string{"", "_"} {
+				got := classify.Clean("x/" + first.token + glue + second.token + ":y")
+				if leaks(got, first.body) || leaks(got, second.body) || !strings.HasPrefix(got, "x/") || !strings.HasSuffix(got, "[redacted]:y") {
+					t.Errorf("%s, %q, %s: a part of a token is left, or the text around them is gone", first.want.Rule, glue, second.want.Rule)
+				}
+			}
+		}
+	}
+}
+
+func TestTheRestOfATokenWithOtherCharactersIsRedacted(t *testing.T) {
+	const tail = ".01.1a2b3c4d5"
+	for _, prefix := range []string{"glrt-", "gldt-", "glpat-", "glptt-", "glagent-", "glsoat-", "gloas-", "glft-", "glimt-", "glffct-", "glcbt-"} {
+		if got := classify.Clean("x/" + prefix + body(360, urlSafe, 27) + tail + "/y"); got != "x/"+prefix+"[redacted]/y" {
+			t.Errorf("%s: a part of the token is left", prefix)
+		}
+	}
+	first, second := body(361, alnum, 30), body(362, alnum, 90)
+	if got := classify.Clean("ABSK" + "QmVkcm9ja0FQSUtleS" + first + "%2B" + second + ":y"); leaks(got, second) {
+		t.Error("the rest of an escaped Bedrock key is left")
+	}
+}
+
 func TestJWTsGluedTogetherAreRedactedWhole(t *testing.T) {
 	second := jwt(`{"iss":"login"}`)
 	got := classify.Clean("x/" + jwt(`{"iss":"other"}`) + second + "/y")

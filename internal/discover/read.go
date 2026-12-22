@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -284,8 +285,10 @@ func (s *source) walkRepo() []string {
 			}
 		case isWalkedFile(path):
 			files = append(files, rel)
-		case entry.Name() == ".cursor": // a link, which the walk does not follow
-			files = append(files, filepath.Join(rel, "mcp.json"))
+		default: // can be a link to a directory, which the walk does not follow
+			for _, name := range projectFiles[entry.Name()] {
+				files = append(files, filepath.Join(rel, name))
+			}
 		}
 		return nil
 	})
@@ -299,13 +302,22 @@ func (s *source) walkRepo() []string {
 // file is reported as not inspected.
 func isWalkedFile(path string) bool {
 	name := filepath.Base(path)
-	return isDotenv(name) || name == ".mcp.json" || name == ".npmrc" || isCursorMCP(path)
+	return isDotenv(name) || name == ".mcp.json" || name == ".npmrc" || isProjectFile(path)
 }
 
-func isCursorMCP(path string) bool {
-	return filepath.Base(path) == "mcp.json" && filepath.Base(filepath.Dir(path)) == ".cursor"
+// projectFiles are the files that a tool reads in its directory in a project.
+var projectFiles = map[string][]string{
+	".claude": {"settings.json", "settings.local.json"},
+	".codex":  {"config.toml"},
+	".cursor": {"mcp.json"},
+	".gemini": {"settings.json"},
+	".vscode": {"mcp.json"},
+}
+
+func isProjectFile(path string) bool {
+	return slices.Contains(projectFiles[filepath.Base(filepath.Dir(path))], filepath.Base(path))
 }
 
 func isDotenv(name string) bool {
-	return name == ".env" || strings.HasPrefix(name, ".env.")
+	return name == ".env" || name == ".envrc" || strings.HasPrefix(name, ".env.")
 }

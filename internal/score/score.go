@@ -30,9 +30,10 @@ const (
 // live for 24 hours on a self-hosted runner. GitHub's refresh tokens last six
 // months.
 var lifetimes = map[string]int{
-	"github-app-installation-token": 24,
-	"aws-temporary-access-key-id":   36,
-	"github-refresh-token":          184 * 24,
+	"github-app-installation-token":  24,
+	"aws-temporary-access-key-id":    36,
+	"github-refresh-token":           184 * 24,
+	"aws-bedrock-api-key-short-term": 12,
 }
 
 // endsByItself lists rules of credentials that end at a time nobody can tell

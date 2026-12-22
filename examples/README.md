@@ -41,7 +41,7 @@ The script refuses to write over an earlier demo: remove `/tmp/tokencensus-demo`
 | `repo/.env.example` | placeholders, which are no findings |
 | `repo/services/api/.env` | an Anthropic key that git does not track, and a reference, which is no finding |
 | `repo/ops/.env` | a link that leads out of the repository: listed as not inspected, and not read |
-| `repo/.github/workflows/preview.yml` | `write-all`, `pull_request_target` with a checkout of the pull request, and a self-hosted runner |
+| `repo/.github/workflows/preview.yml` | `write-all`, `pull_request_target` with a checkout of the pull request that turns off the protection of `actions/checkout`, and a self-hosted runner |
 
 ## Outputs
 
