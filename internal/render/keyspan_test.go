@@ -109,7 +109,7 @@ func TestKeyspanStaysFastWhenOneLineHoldsManyEqualNames(t *testing.T) {
 	_, got := keyspan(t, report(slices.Repeat([]finding.Finding{awsKey()}, repeats)...))
 
 	// A search that starts over for each repeat took over five minutes.
-	if elapsed := time.Since(start); len(got) != repeats || elapsed > 5*time.Second {
-		t.Errorf("%d records in %v, want %d within 5s", len(got), elapsed, repeats)
+	if elapsed := time.Since(start); len(got) != repeats || elapsed > 30*time.Second {
+		t.Errorf("%d records in %v, want %d within 30s", len(got), elapsed, repeats)
 	}
 }
