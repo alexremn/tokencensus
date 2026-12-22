@@ -12,6 +12,20 @@ umask 077
 
 marker='<!-- tokencensus:details -->'
 
+# Whatever ends the script before the gate has a verdict is an error, 1. Without
+# this, bash 3.2 ends with 0 when a variable is not set, and a program that
+# crashes with 2 would look like a violation.
+tmp=""
+verdict=""
+finish() {
+  local code="${verdict:-1}"
+  if [ -n "$tmp" ]; then rm -rf "$tmp"; fi
+  printf 'exit-code=%s\n' "$code" >> "$GITHUB_OUTPUT"
+  exit "$code"
+}
+trap finish EXIT
+trap 'exit 1' HUP INT TERM # without it, a signal can end bash before finish has run
+
 fail() {
   printf 'tokencensus action: %s\n' "$1" >&2
   exit 1
@@ -135,7 +149,6 @@ if [ "$TC_FAIL_WORLD_READABLE" = true ]; then gate_args+=(--fail-world-readable)
 
 # --- reports --------------------------------------------------------------
 tmp="$(mktemp -d "$RUNNER_TEMP/tokencensus.XXXXXX")"
-trap 'rm -rf "$tmp"' EXIT
 
 "$bin" scan "${source_args[@]}" -o sarif > "$sarif"
 printf 'sarif-file=%s\n' "$sarif" >> "$GITHUB_OUTPUT"
@@ -168,5 +181,8 @@ if [ -n "$TC_FAIL_ON" ]; then
     sed -n '/^check: /p' "$tmp/check.txt"
   fi
 fi
-printf 'exit-code=%s\n' "$code" >> "$GITHUB_OUTPUT"
-exit "$code"
+# 0 and 2 are verdicts. Anything else is an error, such as 137 when it was killed,
+# and so is a 2 without the totals: a Go program that crashes ends with 2 as well.
+if [ "$code" = 0 ] || { [ "$code" = 2 ] && grep -q '^check: ' "$tmp/check.txt"; }; then
+  verdict="$code"
+fi
