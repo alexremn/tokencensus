@@ -98,7 +98,8 @@ uploads it.
 - **The ignore file is the repository's.** Whoever may change `.tokencensus-ignore.yml` can keep a finding out of the
   gate, also in the pull request that adds the credential. `scan` and `check` show how many findings were ignored.
   An entry names a place, so it also accepts a later value of the same kind there. `--no-ignore`, or `ignore: false` in the
-  Action, turns the file off. A secret of unknown shape that is written in a reason can be shown.
+  Action, turns the file off; do that in a `pull_request_target` workflow, which the author of the pull request cannot
+  change while the file is theirs. A secret of unknown shape that is written in a reason can be shown.
 - **Fingerprints are per run.** Equal fingerprints mean equal values within one report.
   They cannot be compared between two reports.
 - **There is a window between checking a file and opening it.** tokencensus refuses

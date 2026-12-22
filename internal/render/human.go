@@ -51,11 +51,11 @@ func (p *page) skipped(skips []finding.Skip) {
 	}
 }
 
-func (p *page) unmatched(entries []finding.Place) {
+func (p *page) unused(entries []finding.Place) {
 	if len(entries) == 0 {
 		return
 	}
-	p.line("Ignore entries that match nothing (%d):", len(entries))
+	p.line("Ignore entries without effect in this scan (%d):", len(entries))
 	for _, entry := range entries {
 		p.line("  %s", atLine(entry.Path, entry.Line))
 	}
@@ -77,8 +77,8 @@ func Human(w io.Writer, r finding.Report, color bool) error {
 		p.skipped(r.Skipped)
 		p.line("")
 	}
-	if len(r.Unmatched) > 0 {
-		p.unmatched(r.Unmatched)
+	if len(r.Unused) > 0 {
+		p.unused(r.Unused)
 		p.line("")
 	}
 	critical, high, medium, low := finding.Counts(r.Findings)
@@ -164,7 +164,7 @@ func Check(w io.Writer, v finding.Verdict, color bool) error {
 			violation.Policy, f.Severity, location(f), orNone(f.Key), violationDetail(violation, v))
 	}
 	p.skipped(v.Report.Skipped)
-	p.unmatched(v.Report.Unmatched)
+	p.unused(v.Report.Unused)
 
 	verdict := "PASS · 0 violations"
 	if n := len(v.Violations); n > 0 {

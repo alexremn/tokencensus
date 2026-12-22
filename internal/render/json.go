@@ -23,7 +23,7 @@ type scanJSON struct {
 	Findings  []findingJSON   `json:"findings"`
 	Ignored   []ignoredJSON   `json:"ignored"` // accepted by the ignore file of a repository
 	Skipped   []skipJSON      `json:"skipped"`
-	Unmatched []placeJSON     `json:"unmatched_ignores"` // entries of ignore files that match no finding; only with --ci
+	Unused    []placeJSON     `json:"unused_ignores"` // entries of ignore files that accept no finding
 }
 
 type rootJSON struct {
@@ -120,9 +120,9 @@ func JSON(w io.Writer, r finding.Report) error {
 	for i, f := range r.Ignored {
 		ignored[i] = ignoredJSON{jsonFinding(f, r.Generated), f.Ignored}
 	}
-	unmatched := make([]placeJSON, len(r.Unmatched))
-	for i, entry := range r.Unmatched {
-		unmatched[i] = placeJSON(entry)
+	unused := make([]placeJSON, len(r.Unused))
+	for i, entry := range r.Unused {
+		unused[i] = placeJSON(entry)
 	}
 	return writeJSON(w, scanJSON{
 		Schema:    "tokencensus.scan/v1",
@@ -133,7 +133,7 @@ func JSON(w io.Writer, r finding.Report) error {
 		Findings:  jsonFindings(r.Findings, r.Generated),
 		Ignored:   ignored,
 		Skipped:   jsonSkips(r.Skipped),
-		Unmatched: unmatched,
+		Unused:    unused,
 	})
 }
 

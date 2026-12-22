@@ -184,6 +184,6 @@ func scanReport(o discover.Options, providers []string, e env) finding.Report {
 		Findings:  open,
 		Ignored:   ignored,
 		Skipped:   res.Skipped,
-		Unmatched: res.Unmatched,
+		Unused:    res.Unused,
 	}
 }

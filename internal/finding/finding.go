@@ -165,7 +165,7 @@ type Report struct {
 	Findings  []Finding // scored; sorted by Severity desc, Path, Line, Key, Rule
 	Ignored   []Finding // the same, those that an ignore file accepts
 	Skipped   []Skip    // sorted by Path, Reason
-	Unmatched []Place   // entries of ignore files that match no finding, in the order of the files
+	Unused    []Place   // entries of ignore files that accept no finding, in the order of the files
 }
 
 // Since is a credential's state relative to the start of an incident window.

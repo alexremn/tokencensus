@@ -57,6 +57,14 @@ func Markdown(w io.Writer, r finding.Report) error {
 	} else if n > 1 {
 		fmt.Fprintf(&b, "%d findings were ignored.\n\n", n)
 	}
+	if n := len(r.Unused); n == 1 {
+		b.WriteString("1 ignore entry has no effect.\n\n")
+	} else if n > 1 {
+		fmt.Fprintf(&b, "%d ignore entries have no effect.\n\n", n)
+	}
+	if where, ok := badIgnoreFile(r); ok {
+		b.WriteString("An ignore file is not valid" + where + ", so none of its entries counts.\n\n")
+	}
 	b.WriteString(detailsMarker + "\n\n")
 
 	if len(r.Findings) == 0 {
@@ -65,9 +73,9 @@ func Markdown(w io.Writer, r finding.Report) error {
 		mdFindings(&b, r)
 	}
 	mdSkipped(&b, r.Skipped)
-	if len(r.Unmatched) > 0 {
-		b.WriteString("\n## Ignore entries that match nothing\n\n")
-		for _, entry := range r.Unmatched {
+	if len(r.Unused) > 0 {
+		b.WriteString("\n## Ignore entries without effect\n\n")
+		for _, entry := range r.Unused {
 			b.WriteString("- " + mdCode(atLine(entry.Path, entry.Line)) + "\n")
 		}
 	}

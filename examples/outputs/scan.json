@@ -501,5 +501,5 @@
       "scope": "repo"
     }
   ],
-  "unmatched_ignores": []
+  "unused_ignores": []
 }

@@ -58,7 +58,7 @@ func TestJSONDescribesTheScan(t *testing.T) {
 		"roots": [{"scope": "home", "path": "~"}, {"scope": "repo", "path": "repo"}],
 		"summary": {"critical": 1, "high": 1, "medium": 1, "low": 1, "total": 4, "ignored": 0},
 		"skipped": [{"path": "~/.kube/config", "reason": "permission_denied", "scope": "home"}],
-		"ignored": [], "unmatched_ignores": []
+		"ignored": [], "unused_ignores": []
 	}`))
 	if len(findings) != 4 {
 		t.Fatalf("%d findings, want 4", len(findings))

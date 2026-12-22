@@ -3,6 +3,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -37,7 +38,7 @@ func TestCheckPassesWhatTheIgnoreFileAccepts(t *testing.T) {
 			func(repo string) {
 				write(t, repo, map[string]credentialFile{ignoreFile: {"- rule: github-pat-classic\n", 0o644, 1}})
 			}, "", 2,
-			"check: FAIL · 2 violations (1 fail-on, 0 max-age, 0 world-readable, 1 not-inspected) · 1 finding · 1 not inspected",
+			"check: FAIL · 2 violations (1 fail-on, 0 max-age, 0 world-readable, 1 not-inspected) · 1 finding · ignore file not valid (line 1) · 1 not inspected",
 		},
 	} {
 		repo := ignoredRepo(t)
@@ -77,6 +78,20 @@ func TestScanLeavesOutWhatTheIgnoreFileAccepts(t *testing.T) {
 	}
 }
 
+func TestTheExportLeavesOutWhatTheIgnoreFileAccepts(t *testing.T) {
+	repo := ignoredRepo(t)
+	for flag, want := range map[string]string{"--no-ignore": "GITHUB_TOKEN", "--no-home": "[]"} {
+		e, _, stderr := testEnv(t)
+		export := filepath.Join(t.TempDir(), "export.json")
+
+		code := run([]string{"scan", "--no-home", "--repo", repo, "--keyspan-export", export, flag}, e)
+
+		if text, err := os.ReadFile(export); code != 0 || err != nil || !strings.Contains(string(text), want) {
+			t.Errorf("%s: exit %d, stderr %q, %v, export %q", flag, code, stderr, err, text)
+		}
+	}
+}
+
 func TestAnAcceptedPlaceStillCountsForTheReuseOfTheOthers(t *testing.T) {
 	repo := ignoredRepo(t)
 	write(t, repo, map[string]credentialFile{"b/.env": tokenFile(1, 0o600)})
@@ -84,7 +99,7 @@ func TestAnAcceptedPlaceStillCountsForTheReuseOfTheOthers(t *testing.T) {
 
 	run([]string{"scan", "--no-home", "--repo", repo}, e)
 
-	if !strings.Contains(stdout.String(), "same credential found in 2 files") {
+	if !strings.Contains(stdout.String(), "same credential found in 2 files") || !strings.Contains(stdout.String(), " · 1 finding · 1 ignored\n") {
 		t.Errorf("the finding that is left does not say that its value is in two files: %q", stdout)
 	}
 }

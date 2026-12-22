@@ -86,9 +86,25 @@ func TestAnEntryAcceptsTheFindingAtItsPlaceOnly(t *testing.T) {
 			tree{"a/.env": accepted}, entry("generic-secret", "./a//.env", "JWT_SECRET", "test value"),
 			[]string{"a/.env:1 JWT_SECRET generic-secret: test value"}, nil,
 		},
-		"one entry accepts one finding": {
+		"more findings than entries at a place": {
 			tree{".env": "# " + githubPAT() + "\n# " + githubPAT() + "\n"}, entry("github-pat-classic", ".env", "(comment)", "revoked"),
-			[]string{".env:1 (comment) github-pat-classic: revoked"}, []string{".env:2 (comment) github-pat-classic"},
+			nil, []string{".env:1 (comment) github-pat-classic", ".env:2 (comment) github-pat-classic"},
+		},
+		"a slash at the start of the path": {
+			tree{".env.test": accepted}, entry("generic-secret", "/.env.test", "JWT_SECRET", "test value"),
+			[]string{".env.test:1 JWT_SECRET generic-secret: test value"}, nil,
+		},
+		"a reason of several lines": {
+			tree{".env.test": accepted}, "- rule: generic-secret\n  path: .env.test\n  key: JWT_SECRET\n  reason: >\n    a test\n    value\n",
+			[]string{".env.test:1 JWT_SECRET generic-secret: a test value"}, nil,
+		},
+		"a number as the reason": {
+			tree{".env.test": accepted}, entry("generic-secret", ".env.test", "JWT_SECRET", "4711"),
+			[]string{".env.test:1 JWT_SECRET generic-secret: 4711"}, nil,
+		},
+		"Windows line ends and a byte order mark": {
+			tree{".env.test": accepted}, "\ufeff" + strings.ReplaceAll(exact, "\n", "\r\n"),
+			[]string{".env.test:1 JWT_SECRET generic-secret: test value"}, nil,
 		},
 		"two entries accept two": {
 			tree{".env": "# " + githubPAT() + "\n# " + githubPAT() + "\n"},
@@ -126,20 +142,35 @@ func TestABrokenIgnoreFileAcceptsNothingAndIsListed(t *testing.T) {
 		line    int
 		reason  finding.SkipReason
 	}{
-		"no YAML":          {valid + "- [", 0, finding.SkipParse},
-		"no list":          {"rule: generic-secret\n", 1, finding.SkipBadIgnore},
-		"a text":           {valid + "- .env\n", 5, finding.SkipBadIgnore},
-		"no rule":          {valid + "- path: .env\n  reason: x\n", 5, finding.SkipBadIgnore},
-		"no path":          {valid + "- rule: x\n  reason: x\n", 5, finding.SkipBadIgnore},
-		"no reason":        {valid + "- rule: x\n  path: .env\n", 5, finding.SkipBadIgnore},
-		"a blank reason":   {valid + "- rule: x\n  path: .env\n  reason: ' '\n", 7, finding.SkipBadIgnore},
-		"an empty key":     {valid + "- rule: x\n  path: .env\n  key:\n  reason: x\n", 7, finding.SkipBadIgnore},
-		"an unknown field": {valid + "- rule: x\n  path: .env\n  kye: x\n  reason: x\n", 7, finding.SkipBadIgnore},
-		"a field twice":    {valid + "- rule: x\n  path: .env\n  path: .envrc\n  reason: x\n", 7, finding.SkipBadIgnore},
-		"a list of paths":  {valid + "- rule: x\n  path: [.env]\n  reason: x\n", 6, finding.SkipBadIgnore},
-		"an alias":         {"- rule: &r generic-secret\n  path: .env\n  key: DB_PASSWORD\n  reason: *r\n", 4, finding.SkipBadIgnore},
-		"two documents":    {valid + "---\n" + valid, 6, finding.SkipBadIgnore},
-		"too many entries": {strings.Repeat(valid, 1001), 4001, finding.SkipBadIgnore},
+		"no YAML":                      {valid + "- [", 5, finding.SkipBadIgnore},
+		"a tab":                        {valid + "- rule: x\n\tpath: .env\n", 5, finding.SkipBadIgnore}, // the parser names the line before
+		"a colon in a text":            {valid + "- rule: x\n  path: .env\n  reason: test: value\n", 7, finding.SkipBadIgnore},
+		"no list":                      {"rule: generic-secret\n", 1, finding.SkipBadIgnore},
+		"a text":                       {valid + "- .env\n", 5, finding.SkipBadIgnore},
+		"no rule":                      {valid + "- path: .env\n  reason: x\n", 5, finding.SkipBadIgnore},
+		"no path":                      {valid + "- rule: x\n  reason: x\n", 5, finding.SkipBadIgnore},
+		"no reason":                    {valid + "- rule: x\n  path: .env\n", 5, finding.SkipBadIgnore},
+		"a blank reason":               {valid + "- rule: x\n  path: .env\n  reason: ' '\n", 7, finding.SkipBadIgnore},
+		"an empty key":                 {valid + "- rule: x\n  path: .env\n  key:\n  reason: x\n", 7, finding.SkipBadIgnore},
+		"an unknown field":             {valid + "- rule: x\n  path: .env\n  kye: x\n  reason: x\n", 7, finding.SkipBadIgnore},
+		"a field twice":                {valid + "- rule: x\n  path: .env\n  path: .envrc\n  reason: x\n", 7, finding.SkipBadIgnore},
+		"a list of paths":              {valid + "- rule: x\n  path: [.env]\n  reason: x\n", 6, finding.SkipBadIgnore},
+		"an alias":                     {"- rule: &r generic-secret\n  path: .env\n  key: DB_PASSWORD\n  reason: *r\n", 4, finding.SkipBadIgnore},
+		"two documents":                {valid + "---\n" + valid, 5, finding.SkipBadIgnore},
+		"a repeated field by an alias": {"- rule: generic-secret\n  path: .env\n  reason: &key nothing\n  *key : DB_PASSWORD\n", 4, finding.SkipBadIgnore},
+		"a tag":                        {"- rule: !!binary generic-secret\n  path: .env\n  key: DB_PASSWORD\n  reason: x\n", 1, finding.SkipBadIgnore},
+		"a tag of the list":            {"!x\n" + valid, 1, finding.SkipBadIgnore},
+		"a merge key":                  {valid + "- <<: {rule: x}\n  path: .env\n  reason: x\n", 5, finding.SkipBadIgnore},
+		"no value":                     {valid + "- rule: x\n  path: .env\n  reason: null\n", 7, finding.SkipBadIgnore},
+		"too large":                    {valid + strings.Repeat("# filler\n", 1<<17), 0, finding.SkipBadIgnore},
+		// Whoever reviews the file would see an entry as part of the comment, or no text at all.
+		"a carriage return":     {"# none yet\r" + valid, 1, finding.SkipBadIgnore},
+		"a line separator":      {"# none yet\u2028" + valid, 1, finding.SkipBadIgnore},
+		"a next line":           {"\n# none yet\u0085" + valid, 2, finding.SkipBadIgnore},
+		"a zero byte":           {valid + "# \x00\n", 5, finding.SkipBadIgnore},
+		"a change of direction": {valid + "# \u202e\n", 5, finding.SkipBadIgnore},
+		"UTF-16":                {"\xff\xfe" + strings.Join(strings.Split(valid, ""), "\x00") + "\x00", 1, finding.SkipBadIgnore},
+		"too many entries":      {strings.Repeat(valid, 1001), 4001, finding.SkipBadIgnore},
 	} {
 		res := scanRepo(t, tree{ignoreFile: tc.content, ".env": "DB_PASSWORD=test-secret\n"})
 
@@ -147,8 +178,8 @@ func TestABrokenIgnoreFileAcceptsNothingAndIsListed(t *testing.T) {
 		if want := (finding.Skip{Path: ignoreFile, Line: tc.line, Reason: tc.reason, Scope: finding.ScopeRepo}); len(res.Skipped) != 1 || res.Skipped[0] != want {
 			t.Errorf("%s: skipped %v, want %v", name, res.Skipped, want)
 		}
-		if len(res.Unmatched) > 0 {
-			t.Errorf("%s: entries of a broken file are listed as unmatched", name)
+		if len(res.Unused) > 0 {
+			t.Errorf("%s: entries of a broken file are listed as unused", name)
 		}
 	}
 }
@@ -210,26 +241,79 @@ func TestTheIgnoreFileCanBeTurnedOff(t *testing.T) {
 
 		assertSplit(t, name, res, nil, []string{".env:1 DB_PASSWORD generic-secret"})
 		assertSkipped(t, res)
-		if len(res.Unmatched) > 0 {
-			t.Errorf("%s: entries are listed as unmatched", name)
+		if len(res.Unused) > 0 {
+			t.Errorf("%s: entries are listed as unused", name)
 		}
 	}
 }
 
-func TestEntriesThatMatchNothingAreListedWhenWorkflowsAreRead(t *testing.T) {
-	dir := t.TempDir()
-	write(t, dir, tree{
-		ignoreFile: entry("generic-secret", ".env", "DB_PASSWORD", "x") + entry("generic-secret", ".env", "DB_PASSWORD", "again") + entry("x", "gone", "", "x"),
-		".env":     "DB_PASSWORD=test-secret\n",
+func TestEntriesWithoutEffectAreListed(t *testing.T) {
+	res := scanRepo(t, tree{
+		ignoreFile: entry("generic-secret", ".env", "DB_PASSWORD", "x") + entry("generic-secret", ".env", "DB_PASSWORD", "again") +
+			entry("x", "gone", "", "x") + entry("generic-secret", "a/.env", "DB_PASSWORD", "too few"),
+		".env":   "DB_PASSWORD=test-secret\n",
+		"a/.env": "DB_PASSWORD=test-secret\nDB_PASSWORD=another-secret\n",
 	})
-	o := repoOptions(dir)
 
-	if got, want := scan(t, o).Unmatched, []finding.Place{{Path: ignoreFile, Line: 5}, {Path: ignoreFile, Line: 9}}; !slices.Equal(got, want) {
-		t.Errorf("unmatched %v, want %v", got, want)
+	want := []finding.Place{{Path: ignoreFile, Line: 5}, {Path: ignoreFile, Line: 9}, {Path: ignoreFile, Line: 12}}
+	if !slices.Equal(res.Unused, want) {
+		t.Errorf("unused %v, want %v", res.Unused, want)
 	}
-	o.CI = false
-	if got := scan(t, o).Unmatched; len(got) > 0 {
-		t.Errorf("without CI: unmatched %v", got)
+}
+
+// A report hides the names that look random and cuts the long ones, so that two
+// of them can look the same. An entry has the name that is in the file.
+func TestAnEntryIsComparedWithTheNameInTheFileAndNotAsItIsShown(t *testing.T) {
+	const one, two, shown = "AWS_123456789012_GITHUB_TOKEN", "AWS_999988887777_GITHUB_TOKEN", "'[redacted]'"
+	long := strings.Repeat("a-long-name-", 50)
+	mcp := func(server string) string {
+		return `{"mcpServers":{"` + server + `":{"command":"x","env":{"GITHUB_TOKEN":"` + githubPAT() + `"}}}}`
+	}
+	for name, tc := range map[string]struct {
+		files      tree
+		path, key  string
+		isAccepted bool
+	}{
+		"the name in the file":         {tree{".env": one + "=" + githubPAT() + "\n"}, ".env", one, true},
+		"another one that looks alike": {tree{".env": two + "=" + githubPAT() + "\n"}, ".env", one, false},
+		"as it is shown":               {tree{".env": one + "=" + githubPAT() + "\n"}, ".env", shown, false},
+		"a path as it is shown":        {tree{".env.a\x02": "T=" + githubPAT() + "\n"}, "'.env.a?'", "T", false},
+		"longer than what is shown":    {tree{".mcp.json": mcp(long[:200])}, ".mcp.json", "mcpServers." + long[:200] + ".env.GITHUB_TOKEN", true},
+		"longer, with another start":   {tree{".mcp.json": mcp("b" + long[1:200])}, ".mcp.json", "mcpServers." + long[:200] + ".env.GITHUB_TOKEN", false},
+		"too long to be told apart":    {tree{".mcp.json": mcp(long)}, ".mcp.json", "….env.GITHUB_TOKEN", false},
+	} {
+		tc.files[ignoreFile] = entry("github-pat-classic", tc.path, tc.key, "x")
+
+		res := scanRepo(t, tc.files)
+
+		ignored, open := split(res)
+		if tc.isAccepted != (len(ignored) == 1) || len(ignored)+len(open) != 1 {
+			t.Errorf("%s: ignored %q, open %q", name, ignored, open)
+		}
+	}
+}
+
+func TestAnIgnoreFileWithTheOtherExtensionIsListed(t *testing.T) {
+	const misnamed = ".tokencensus-ignore.yaml"
+
+	res := scanRepo(t, tree{misnamed: entry("generic-secret", ".env", "DB_PASSWORD", "x"), ".env": "DB_PASSWORD=test-secret\n"})
+
+	assertSplit(t, misnamed, res, nil, []string{".env:1 DB_PASSWORD generic-secret"})
+	assertSkipped(t, res, finding.Skip{Path: misnamed, Reason: finding.SkipBadIgnore})
+}
+
+// The file is searched like any other, whether it is applied or not.
+func TestTheIgnoreFileDoesNotChangeWhatIsFound(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, tree{ignoreFile: "# was " + githubPAT() + "\nDB_PASSWORD=test-secret\n"})
+	if err := os.Symlink(ignoreFile, filepath.Join(dir, ".env")); err != nil {
+		t.Skip(err)
+	}
+	for _, noIgnore := range []bool{false, true} {
+		o := repoOptions(dir)
+		o.NoIgnore = noIgnore
+
+		assertSplit(t, "a link to the ignore file", scan(t, o), nil, []string{".env:1 (comment) github-pat-classic", ".env:2 DB_PASSWORD generic-secret"})
 	}
 }
 
@@ -243,6 +327,6 @@ func TestATokenInTheIgnoreFileIsFoundAndNotShown(t *testing.T) {
 	})
 
 	assertSplit(t, "tokens", res, []string{".env:1 DB_PASSWORD generic-secret: old ghp_[redacted] and [redacted]"}, []string{
-		ignoreFile + ":1 (comment) github-pat-classic", ignoreFile + ":5 (other text) github-pat-classic",
+		ignoreFile + ":1 (other text) github-pat-classic", ignoreFile + ":5 (other text) github-pat-classic",
 	})
 }

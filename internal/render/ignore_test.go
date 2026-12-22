@@ -12,14 +12,14 @@ import (
 	"github.com/alexremn/tokencensus/internal/render"
 )
 
-// ignoringReport has one finding, one that is ignored, an entry that matches
-// nothing and a second ignore file that is broken.
+// ignoringReport has one finding, one that is ignored, an entry without
+// effect and a second ignore file that is broken.
 func ignoringReport() finding.Report {
 	r := report(writeAll())
 	accepted := githubToken()
 	accepted.Ignored = "revoked | see ## [x](y)"
 	r.Ignored = []finding.Finding{accepted}
-	r.Unmatched = []finding.Place{{Path: "repo/.tokencensus-ignore.yml", Line: 5}}
+	r.Unused = []finding.Place{{Path: "repo/.tokencensus-ignore.yml", Line: 5}}
 	r.Skipped = []finding.Skip{{Path: "b/.tokencensus-ignore.yml", Line: 9, Reason: finding.SkipBadIgnore, Scope: finding.ScopeRepo}}
 	return r
 }
@@ -29,17 +29,17 @@ func TestEveryFormatSaysHowManyFindingsWereIgnored(t *testing.T) {
 	verdict := finding.Verdict{Report: r, Violations: []finding.Violation{{Policy: finding.PolicyNotInspected, Skip: r.Skipped[0]}}}
 
 	human := output(t, func(w io.Writer) error { return render.Human(w, r, false) })
-	mustContain(t, human, "· 1 finding · 1 ignored\n",
-		"Ignore entries that match nothing (1):\n  repo/.tokencensus-ignore.yml:5\n", "bad_ignore_file    b/.tokencensus-ignore.yml:9\n")
+	mustContain(t, human, "· 1 finding · 1 ignored · 1 ignore entry without effect · ignore file not valid (line 9)\n",
+		"Ignore entries without effect in this scan (1):\n  repo/.tokencensus-ignore.yml:5\n", "bad_ignore_file    b/.tokencensus-ignore.yml:9\n")
 
 	check := output(t, func(w io.Writer) error { return render.Check(w, verdict, false) })
-	mustContain(t, check, "· 1 finding · 1 ignored · 1 not inspected\n",
-		"Ignore entries that match nothing (1):\n", "FAIL not-inspected  b/.tokencensus-ignore.yml:9  (bad_ignore_file)\n")
+	mustContain(t, check, "· 1 finding · 1 ignored · 1 ignore entry without effect · ignore file not valid (line 9) · 1 not inspected\n",
+		"Ignore entries without effect in this scan (1):\n", "FAIL not-inspected  b/.tokencensus-ignore.yml:9  (bad_ignore_file)\n")
 
 	markdown := output(t, func(w io.Writer) error { return render.Markdown(w, r) })
 	public, details, _ := strings.Cut(markdown, "<!-- tokencensus:details -->")
-	mustContain(t, public, "1 finding was ignored.\n")
-	mustContain(t, details, "## Ignore entries that match nothing\n\n- `repo/.tokencensus-ignore.yml:5`\n", "- bad_ignore_file: `b/.tokencensus-ignore.yml:9`\n")
+	mustContain(t, public, "1 finding was ignored.\n", "1 ignore entry has no effect.\n", "An ignore file is not valid (line 9), so none of its entries counts.\n")
+	mustContain(t, details, "## Ignore entries without effect\n\n- `repo/.tokencensus-ignore.yml:5`\n", "- bad_ignore_file: `b/.tokencensus-ignore.yml:9`\n")
 	for name, text := range map[string]string{"human": human, "check": check, "markdown": markdown} {
 		if strings.Contains(text, "repo/.env") || strings.Contains(text, "revoked") {
 			t.Errorf("%s shows the finding that is ignored", name)
@@ -54,11 +54,11 @@ func TestJSONListsWhatWasIgnoredAndWhy(t *testing.T) {
 			Rule, Path string
 			Reason     string `json:"ignore_reason"`
 		}
-		Findings  []struct{ Rule string }
-		Unmatched []struct {
+		Findings []struct{ Rule string }
+		Unused   []struct {
 			Path string
 			Line int
-		} `json:"unmatched_ignores"`
+		} `json:"unused_ignores"`
 		Skipped []struct {
 			Path string
 			Line int
@@ -78,8 +78,8 @@ func TestJSONListsWhatWasIgnoredAndWhy(t *testing.T) {
 	if len(doc.Ignored) != 1 || doc.Ignored[0].Path != "repo/.env" || doc.Ignored[0].Reason != "revoked | see ## [x](y)" {
 		t.Errorf("ignored %+v", doc.Ignored)
 	}
-	if len(doc.Unmatched) != 1 || doc.Unmatched[0].Line != 5 || len(doc.Skipped) != 1 || doc.Skipped[0].Line != 9 {
-		t.Errorf("unmatched %+v, skipped %+v", doc.Unmatched, doc.Skipped)
+	if len(doc.Unused) != 1 || doc.Unused[0].Line != 5 || len(doc.Skipped) != 1 || doc.Skipped[0].Line != 9 {
+		t.Errorf("unused %+v, skipped %+v", doc.Unused, doc.Skipped)
 	}
 }
 

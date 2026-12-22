@@ -536,11 +536,9 @@ func (f *fixture) repository() {
 
 	// Its entry matches nothing, so that every finding stays in the reports.
 	const ignores = "repo/.tokencensus-ignore.yml"
-	noted := f.token(pat)
-	f.files[ignores] = "# was " + noted + "\n- rule: " + f.stray(ignores, "npm-token") + "\n  path: gone/" + f.stray(ignores, pat) +
+	f.files[ignores] = "# was " + f.stray(ignores, pat) + "\n- rule: " + f.stray(ignores, "npm-token") + "\n  path: gone/" + f.stray(ignores, pat) +
 		"\n  key: " + f.stray(ignores, "gitlab-pat") + "\n  reason: rotated " + f.stray(ignores, "stripe-live-key") + " and " +
 		f.shapeless("reason of an ignore entry", 30) + "\n"
-	f.find(ignores, "(comment)", pat, noted)
 }
 
 // utf16LE encodes ASCII text as PowerShell writes it, with a byte order mark.

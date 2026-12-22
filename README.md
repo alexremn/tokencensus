@@ -163,27 +163,34 @@ the root of the repository:
 ```yaml
 - rule: generic-secret
   path: .env.test
-  key: JWT_SECRET
-  reason: test value, used nowhere
+  key: "JWT_SECRET"
+  reason: "test value, used nowhere"
 ```
 
-- Copy `rule` and `key` as `scan -o json` shows them. Leave `key` out when the finding has none. `path` starts at the
-  root of the repository. `reason` is required.
-- All three must match exactly; there are no wildcards. One entry accepts one finding: when the same rule, path and
-  key occur twice, write two entries.
+- `rule` and `key` are as `scan -o json` shows them, but write a name that a report shows with `[redacted]` or shortened as it
+  is in your file. Leave `key` out when the finding has none.
+- `path` starts at the directory given to `--repo`, or to `path` in the Action. Leave out the part that a report shows for that
+  directory.
+- `reason` is required. Put `key` and `reason` in quotes: without them, YAML ends a text at ` #` and refuses one with `: `.
+- All three must match exactly; there are no wildcards. One entry accepts one finding. When a rule, path and key occur more
+  often than you have entries for, none of these findings is accepted, because which of them is new cannot be told.
 - **An entry accepts a place, not a value.** Another value of the same kind in the same place is accepted too. A token of
   a known kind has a rule of its own, so a real `ghp_...` behind `JWT_SECRET` is reported again.
 - `scan` and `check` say how many findings were ignored, and `scan -o json` lists them with their reasons. They are
-  neither in SARIF nor in the keyspan export. With `--ci`, entries that match nothing are listed, so that you can remove them.
-- A file with a mistake accepts nothing and makes `check` fail, with the line of the mistake.
+  neither in SARIF nor in the keyspan export.
+- Entries without effect are listed, so that you can correct or remove them. One for a workflow has no effect without `--ci`,
+  and one for a file that an earlier `--repo` covers has none either.
+- A file with a mistake accepts nothing and makes `check` fail as `bad_ignore_file`, with the line where YAML allows to tell it;
+  for an error in the YAML itself that can be the line before. Mistakes are: another field, a field twice, an empty value,
+  a missing `rule`, `path` or `reason`, something else than one list, a type or an alias in place of a text, an invisible
+  character, more than 1000 entries or 1 MiB, a link in place of the file, and the name `.tokencensus-ignore.yaml`.
 - The file has no effect on the home directory or on another repository. `triage` does not apply it: in an incident,
   an accepted place can hold what leaked.
 - `--no-ignore` turns it off for `scan` and `check`, and the input `ignore: false` for the Action.
 
 Whoever can change this file can hide a finding from the gate, so review it like a workflow, for example with an entry in
-`CODEOWNERS`. When you scan a repository that you do not trust, use `--no-ignore`.
-
-`tokencensus version` prints the version.
+`CODEOWNERS`. Use `ignore: false` in a `pull_request_target` workflow, where the file comes from the pull request and the
+workflow does not, and `--no-ignore` when you scan a repository that you do not trust.
 
 ## What is read
 
@@ -191,7 +198,7 @@ Whoever can change this file can hide a finding from the gate, so review it like
 | --- | --- |
 | AI tools | config files (JSON, YAML, TOML, `.env`) directly in `~/.claude`, `~/.codex`, `~/.cursor`, `~/.opencode`, `~/.config/opencode`, `~/.local/share/opencode`, `~/.continue`, `~/.windsurf`, `~/.codeium/windsurf` and `~/.aider`; `~/.claude.json`; `~/.aider*` config files; the login of Cursor's CLI in `~/.config/cursor/auth.json` and of the GitHub CLI in `~/.config/gh/hosts.yml`, on Windows both below `AppData/Roaming`; anywhere in a repository `.claude/settings.json`, `.claude/settings.local.json`, `.codex/config.toml` and `.gemini/settings.json` |
 | MCP servers | `claude_desktop_config.json` of Claude Desktop, `~/.cursor/mcp.json`, `.mcp.json`, `.cursor/mcp.json` and `.vscode/mcp.json` anywhere in a repository, and the servers configured in the files above: environment, headers, arguments and URLs |
-| Local | `.env`, `.env.*` and `.envrc` in the home directory and anywhere in a repository, `.npmrc` in both, `~/.aws/credentials`, `~/.kube/config`, `~/.pypirc`, `~/.netrc` |
+| Local | `.env`, `.env.*` and `.envrc` in the home directory and anywhere in a repository, `.npmrc` in both, `~/.aws/credentials`, `~/.kube/config`, `~/.pypirc`, `~/.netrc`; tokens of a known kind in the [ignore file](#ignoring-a-finding) |
 | CI (`--ci`) | in a repository: `.github/workflows/*.yml` and `*.yaml`, `.gitlab-ci.yml`, and the files of a runner installed at its root; in the home directory: the login files of a runner in `~/actions-runner` (`.runner`, `.credentials`, `.credentials_rsaparams`) and `~/.gitlab-runner/config.toml` |
 
 A credential is recognised by its shape (46 known kinds of token), as a password or token in a

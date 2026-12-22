@@ -238,7 +238,7 @@ func testNoOutputOfTheBinaryHoldsAPartOfASecret(t *testing.T, f *fixture) {
 		}
 	}
 
-	last := fmt.Sprintf(" · %d findings · %d not inspected\n", total, len(f.skips))
+	last := fmt.Sprintf(" · %d findings · 1 ignore entry without effect · %d not inspected\n", total, len(f.skips))
 	for _, policy := range []string{
 		"", "--fail-on=critical", "--fail-on=medium", "--max-age=90", "--fail-world-readable",
 		"--fail-on=medium --max-age=90 --fail-world-readable",
@@ -267,20 +267,25 @@ func testNoOutputOfTheBinaryHoldsAPartOfASecret(t *testing.T, f *fixture) {
 	}
 }
 
-// Whatever a report shows of a finding can be copied into an entry of the ignore
-// file. The reason is the only text of that file that a report shows.
+// What a report shows of a finding can be copied into an entry of the ignore file,
+// unless a part of it is hidden. The reason is the only text of that file that a report shows.
 func TestEveryFindingOfARepositoryCanBeIgnoredAndNoReasonLeaks(t *testing.T) {
 	const ignores = "repo/.tokencensus-ignore.yml"
 	f := newFixture(t, 1)
 	f.want = slices.DeleteFunc(f.want, func(w expected) bool { return w.path == ignores })
 	var entries []map[string]string
-	accepted := 0
+	accepted, hidden := 0, 0
 	for _, w := range slices.Clone(f.want) {
 		path, ok := strings.CutPrefix(w.path, "repo/")
 		if !ok {
 			continue
 		}
-		accepted++
+		// A name that is not shown can be that of another finding too.
+		if strings.Contains(path+w.key, "[redacted]") {
+			hidden++
+		} else {
+			accepted++
+		}
 		entry := map[string]string{
 			"rule": w.rule, "path": path,
 			"reason": "old " + f.stray(ignores, "github-pat-classic") + ", " + f.shapeless("reason", 30) + " ##[add-mask]x\n::error::y",
@@ -313,11 +318,11 @@ func TestEveryFindingOfARepositoryCanBeIgnoredAndNoReasonLeaks(t *testing.T) {
 		}
 		doc := decode[struct {
 			Findings, Ignored []struct{ Rule string }
-			Unmatched         []struct{ Line int } `json:"unmatched_ignores"`
+			Unused            []struct{ Line int } `json:"unused_ignores"`
 		}](t, r.stdout)
-		if len(doc.Ignored) != accepted || len(doc.Findings) != len(f.want)-accepted || len(doc.Unmatched) != 0 {
-			t.Errorf("%d ignored, %d left, %d entries match nothing; want %d, %d and 0",
-				len(doc.Ignored), len(doc.Findings), len(doc.Unmatched), accepted, len(f.want)-accepted)
+		if len(doc.Ignored) != accepted || len(doc.Findings) != len(f.want)-accepted || len(doc.Unused) != hidden {
+			t.Errorf("%d ignored, %d left, %d entries without effect; want %d, %d and %d",
+				len(doc.Ignored), len(doc.Findings), len(doc.Unused), accepted, len(f.want)-accepted, hidden)
 		}
 	}
 }
@@ -484,7 +489,7 @@ func reportOf(res discover.Result, now time.Time) finding.Report {
 	open, ignored := score.SplitIgnored(score.Apply(res.Findings, now))
 	return finding.Report{
 		Version: "test", Generated: now, Roots: res.Roots,
-		Findings: open, Ignored: ignored, Skipped: res.Skipped, Unmatched: res.Unmatched,
+		Findings: open, Ignored: ignored, Skipped: res.Skipped, Unused: res.Unused,
 	}
 }
 

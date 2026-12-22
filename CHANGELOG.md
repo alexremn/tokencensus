@@ -8,9 +8,9 @@ What changed in each release.
 
 - An ignore file. `.tokencensus-ignore.yml` in the root of a repository names findings that are accepted, each by its rule,
   path and key and with a reason. `scan` and `check` leave them out and say how many there were, and `scan -o json` lists
-  them in `ignored`. An entry accepts one finding at one place, with no wildcards. A file with a mistake accepts nothing and
-  fails `check`. `triage` does not apply the file. `--no-ignore`, or `ignore: false` in the Action, turns it off.
-- In JSON, a scan also has `summary.ignored` and `unmatched_ignores`, and a skipped path can have a `line`.
+  them in `ignored`. An entry accepts one finding at one place, with no wildcards. Entries without effect are listed. A file
+  with a mistake accepts nothing and fails `check`. `triage` does not apply the file. `--no-ignore`, or `ignore: false` in the Action, turns it off.
+- In JSON, a scan also has `summary.ignored` and `unused_ignores`, and a skipped path can have a `line`.
 
 ## [0.3.0] - 2026-12-22
 
