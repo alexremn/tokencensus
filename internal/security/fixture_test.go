@@ -96,7 +96,7 @@ var otherRules = []string{
 	"generic-secret", "url-credential", "netrc-password", "aws-secret-access-key", "aws-session-token",
 	"aws-temporary-secret-access-key", "codex-login", "opencode-credential", "mcp-oauth-login",
 	"kube-static-token", "kube-client-key", "kube-basic-password", "actions-runner-key", "keychain-login",
-	"mcp-unpinned-endpoint", "gha-write-all", "gha-prt-secrets", "gha-self-hosted-pr",
+	"mcp-unpinned-endpoint", "gha-write-all", "gha-prt-secrets", "gha-prt-checkout", "gha-self-hosted-prt",
 }
 
 // canary is a secret that was planted. No part of it may be shown.
@@ -526,8 +526,8 @@ func (f *fixture) repository() {
 	f.find(workflow, "(comment)", "slack-token", commented)
 	f.find(workflow, "jobs.dump", "gha-prt-secrets", "")
 	f.find(workflow, "permissions", "gha-write-all", "")
-	f.find(workflow, "jobs."+redactedPAT, "gha-prt-secrets", "")
-	f.find(workflow, "jobs."+redactedPAT+".runs-on", "gha-self-hosted-pr", "")
+	f.find(workflow, "jobs."+redactedPAT, "gha-prt-checkout", "")
+	f.find(workflow, "jobs."+redactedPAT+".runs-on", "gha-self-hosted-prt", "")
 	f.find(workflow, "jobs."+redactedPAT+".steps[1].run", pat, first)
 	f.find(workflow, "jobs."+redactedPAT+".steps[1].run", "gitlab-pat", second)
 	gitLab := f.token("gitlab-deploy-token")

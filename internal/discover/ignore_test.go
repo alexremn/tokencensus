@@ -168,6 +168,8 @@ func TestABrokenIgnoreFileAcceptsNothingAndIsListed(t *testing.T) {
 		"a line separator":      {"# none yet\u2028" + valid, 1, finding.SkipBadIgnore},
 		"a next line":           {"\n# none yet\u0085" + valid, 2, finding.SkipBadIgnore},
 		"a zero byte":           {valid + "# \x00\n", 5, finding.SkipBadIgnore},
+		"a filler":              {valid + "# \u3164\n", 5, finding.SkipBadIgnore},
+		"a hidden selector":     {valid + "# \U000e0100\n", 5, finding.SkipBadIgnore},
 		"a change of direction": {valid + "# \u202e\n", 5, finding.SkipBadIgnore},
 		"UTF-16":                {"\xff\xfe" + strings.Join(strings.Split(valid, ""), "\x00") + "\x00", 1, finding.SkipBadIgnore},
 		"too many entries":      {strings.Repeat(valid, 1001), 4001, finding.SkipBadIgnore},
@@ -289,6 +291,39 @@ func TestAnEntryIsComparedWithTheNameInTheFileAndNotAsItIsShown(t *testing.T) {
 		ignored, open := split(res)
 		if tc.isAccepted != (len(ignored) == 1) || len(ignored)+len(open) != 1 {
 			t.Errorf("%s: ignored %q, open %q", name, ignored, open)
+		}
+	}
+}
+
+// What was accepted while it was a small risk must not hide the large one that it
+// becomes with another change of the workflow.
+func TestAnEntryForARiskySettingDoesNotAcceptAWorseOne(t *testing.T) {
+	job := func(on, runsOn, steps string) string {
+		return "on: " + on + "\njobs:\n  a:\n    runs-on: " + runsOn + "\n    env: {T: \"${{ secrets.LABEL }}\"}\n    steps:\n" + steps
+	}
+	const echo = "      - run: echo\n"
+	const checkout = "      - uses: actions/checkout@v4\n        with: {ref: \"${{ github.event.pull_request.head.sha }}\", allow-unsafe-pr-checkout: true}\n"
+	for name, tc := range map[string]struct{ accepted, worse string }{
+		"it checks out the pull request": {job("pull_request_target", "ubuntu-latest", echo), job("pull_request_target", "ubuntu-latest", checkout)},
+		"it runs on the user's machine":  {job("pull_request", "big", echo), job("pull_request", "self-hosted", echo)},
+		"it gets the secrets":            {job("pull_request", "self-hosted", echo), job("pull_request_target", "self-hosted", echo)},
+		"both":                           {job("pull_request_target", "big", echo), job("pull_request_target", "self-hosted", checkout)},
+	} {
+		entries := ""
+		before := scanRepo(t, tree{workflowPath: tc.accepted})
+		for _, f := range before.Findings {
+			entries += entry(f.Rule, f.Path, f.Key, "harmless")
+		}
+
+		if ignored, open := split(scanRepo(t, tree{workflowPath: tc.accepted, ignoreFile: entries})); len(ignored) == 0 || len(open) > 0 {
+			t.Errorf("%s: before, ignored %q, open %q", name, ignored, open)
+		}
+		for _, f := range scanRepo(t, tree{workflowPath: tc.worse, ignoreFile: entries}).Findings {
+			for _, was := range before.Findings {
+				if f.Ignored != "" && was.Key == f.Key && f.Base > was.Base {
+					t.Errorf("%s: %s with base %d is accepted, by an entry for base %d", name, f.Rule, f.Base, was.Base)
+				}
+			}
 		}
 	}
 }

@@ -12,6 +12,14 @@ What changed in each release.
   with a mistake accepts nothing and fails `check`. `triage` does not apply the file. `--no-ignore`, or `ignore: false` in the Action, turns it off.
 - In JSON, a scan also has `summary.ignored` and `unused_ignores`, and a skipped path can have a `line`.
 
+### Changed
+
+- A risky workflow setting has another rule for each degree of risk, so that accepting a small risk does not accept a large one.
+  A `pull_request_target` job that checks out the pull request is `gha-prt-checkout`, no longer `gha-prt-secrets`. A runner is
+  `gha-self-hosted-pr` or, with `pull_request_target`, `gha-self-hosted-prt`; when it is not certain to be self-hosted, it is
+  `gha-custom-runner-pr` or `gha-custom-runner-prt`. The scores are the same. Code scanning closes the alerts of the old rules and
+  opens new ones.
+
 ## [0.3.0] - 2026-12-22
 
 These changes find more. A `check` that passed can fail now.

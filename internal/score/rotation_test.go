@@ -174,7 +174,11 @@ func TestEveryFindingGetsTheInstructionThatIsTrueForIt(t *testing.T) {
 		{"mcp-unpinned-endpoint", "cursor", mcp, "", unpinned},
 		{"gha-write-all", "github-actions", ci, "", writeAll},
 		{"gha-prt-secrets", "github-actions", ci, "", targetJob},
+		{"gha-prt-checkout", "github-actions", ci, "", targetJob},
 		{"gha-self-hosted-pr", "github-actions", ci, "", selfHosted},
+		{"gha-self-hosted-prt", "github-actions", ci, "", selfHosted},
+		{"gha-custom-runner-pr", "github-actions", ci, "", selfHosted},
+		{"gha-custom-runner-prt", "github-actions", ci, "", selfHosted},
 	} {
 		got := actionFor(t, tc.rule, tc.tool, "unknown", tc.group, tc.class)
 

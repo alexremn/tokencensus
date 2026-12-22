@@ -168,14 +168,17 @@ the root of the repository:
 ```
 
 - `rule` and `key` are as `scan -o json` shows them, but write a name that a report shows with `[redacted]` or shortened as it
-  is in your file. Leave `key` out when the finding has none.
+  is in your file. Do not do that with a name that holds a token: it would be in a second file. A key path of more than 512
+  bytes cannot be accepted. Leave `key` out when the finding has none.
 - `path` starts at the directory given to `--repo`, or to `path` in the Action. Leave out the part that a report shows for that
   directory.
 - `reason` is required. Put `key` and `reason` in quotes: without them, YAML ends a text at ` #` and refuses one with `: `.
 - All three must match exactly; there are no wildcards. One entry accepts one finding. When a rule, path and key occur more
   often than you have entries for, none of these findings is accepted, because which of them is new cannot be told.
-- **An entry accepts a place, not a value.** Another value of the same kind in the same place is accepted too. A token of
-  a known kind has a rule of its own, so a real `ghp_...` behind `JWT_SECRET` is reported again.
+- **An entry accepts a place, not a value.** Another value of the same kind in the same place is accepted too, and so is
+  a second token in the same value. With the key `(comment)` or `(other text)`, the place is any comment or any other text of
+  the file. A token of a known kind has a rule of its own, so a real `ghp_...` behind `JWT_SECRET` is reported again
+  when the entry is for `generic-secret`. A workflow that gets riskier has another rule too.
 - `scan` and `check` say how many findings were ignored, and `scan -o json` lists them with their reasons. They are
   neither in SARIF nor in the keyspan export.
 - Entries without effect are listed, so that you can correct or remove them. One for a workflow has no effect without `--ci`,

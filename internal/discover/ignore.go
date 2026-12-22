@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
@@ -125,7 +124,7 @@ func hiddenCharacter(data []byte) (line int) {
 		case r == '\n':
 			line++
 		case r == '\t':
-		case r == utf8.RuneError && size == 1, !unicode.IsGraphic(r):
+		case classify.IsHidden(r):
 			return line
 		}
 		data = data[size:]
