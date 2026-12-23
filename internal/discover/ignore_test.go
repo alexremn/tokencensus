@@ -328,6 +328,29 @@ func TestAnEntryForARiskySettingDoesNotAcceptAWorseOne(t *testing.T) {
 	}
 }
 
+// On pull_request_target, whoever opens a pull request from a fork starts a job
+// with this token, so what was accepted for another trigger is not accepted there.
+func TestAnEntryForWriteAllDoesNotAcceptItOnPullRequestTarget(t *testing.T) {
+	const topLevel = "on: %s\npermissions: write-all\njobs:\n  a:\n    runs-on: ubuntu-latest\n"
+	const jobLevel = "on: %s\njobs:\n  a:\n    runs-on: ubuntu-latest\n    permissions: write-all\n"
+	for name, tc := range map[string]struct{ workflow, key, place string }{
+		"top level": {topLevel, "permissions", ":2 permissions"},
+		"job level": {jobLevel, "jobs.a.permissions", ":5 jobs.a.permissions"},
+	} {
+		on := func(trigger, rule string) discover.Result {
+			return scanRepo(t, tree{
+				workflowPath: strings.Replace(tc.workflow, "%s", trigger, 1),
+				ignoreFile:   entry(rule, workflowPath, tc.key, "a bot"),
+			})
+		}
+		place := workflowPath + tc.place
+
+		assertSplit(t, name+", push", on("push", "gha-write-all"), []string{place + " gha-write-all: a bot"}, nil)
+		assertSplit(t, name+", changed", on("[push, pull_request_target]", "gha-write-all"), nil, []string{place + " gha-write-all-prt"})
+		assertSplit(t, name+", accepted there", on("pull_request_target", "gha-write-all-prt"), []string{place + " gha-write-all-prt: a bot"}, nil)
+	}
+}
+
 func TestAnIgnoreFileWithTheOtherExtensionIsListed(t *testing.T) {
 	const misnamed = ".tokencensus-ignore.yaml"
 

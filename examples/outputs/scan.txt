@@ -22,7 +22,7 @@ HIGH      credential  api_key      openai      sk-proj-…       ~/.codex/auth.j
 HIGH      credential  pat          github      github_pat_…    ~/Library/Application Support/Claude/claude_desktop_config.json:7  mcpServers.github.env.GITHUB_PERSONAL_ACCESS_TOKEN  100d  0600  0f895794808d8516
           why: fine-grained PAT: limited to chosen repositories and permissions (base 2); not modified for 100 days (>= 90) and no known expiry (+1); same credential found in 2 files (+1)
 MEDIUM    posture     -            github      -               repo/.github/workflows/preview.yml:3                               permissions                                         10d   0644  -
-          why: GITHUB_TOKEN has write access to every scope (base 3)
+          why: GITHUB_TOKEN has write access to every scope, also for pull requests from forks (base 3)
 MEDIUM    credential  api_key      anthropic   sk-ant-api03-…  repo/services/api/.env:1                                           ANTHROPIC_API_KEY                                   10d   0600  b31ebc48b077cf44
           why: static API key (base 3)
 MEDIUM    credential  oauth_token  anthropic   sk-ant-oat01-…  ~/.claude/.credentials.json:3                                      claudeAiOauth.accessToken                           2d    0600  69b8835d517e4ae6

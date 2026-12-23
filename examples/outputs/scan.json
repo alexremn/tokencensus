@@ -304,14 +304,14 @@
       "git": "none"
     },
     {
-      "id": "5da54771c8e10be8",
+      "id": "cea1448d9d351ca6",
       "kind": "posture",
-      "rule": "gha-write-all",
-      "title": "Workflow grants write-all permissions",
+      "rule": "gha-write-all-prt",
+      "title": "pull_request_target workflow grants write-all permissions",
       "severity": "MEDIUM",
       "points": 3,
       "reasons": [
-        "GITHUB_TOKEN has write access to every scope (base 3)"
+        "GITHUB_TOKEN has write access to every scope, also for pull requests from forks (base 3)"
       ],
       "group": "ci",
       "tool": "github-actions",
