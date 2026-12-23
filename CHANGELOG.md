@@ -4,12 +4,14 @@ What changed in each release.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
 ### Changed
 
 - `permissions: write-all` in a workflow with the trigger `pull_request_target` has a rule of its own, `gha-write-all-prt`, so that an
   entry of the ignore file for `gha-write-all` no longer accepts it there. The score is the same. If you accepted it in such a
-  workflow, change `rule` in the entry to `gha-write-all-prt`; until then the finding is reported again. Code scanning closes the
-  alert of the old rule and opens a new one.
+  workflow, change `rule` in the entry to `gha-write-all-prt`; until then the finding is reported again, and a `check` with
+  `--fail-on medium` that passed fails. Code scanning closes the alert of the old rule and opens a new one.
 
 ## [0.4.0] - 2026-12-22
 
@@ -113,7 +115,8 @@ First release.
 - `scan --keyspan-export`: a hand-off to [keyspan](https://github.com/alexremn/keyspan).
 - A GitHub Action that scans a checkout, writes SARIF and shows only counts by default.
 
-[Unreleased]: https://github.com/alexremn/tokencensus/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/alexremn/tokencensus/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/alexremn/tokencensus/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/alexremn/tokencensus/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/alexremn/tokencensus/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/alexremn/tokencensus/compare/v0.1.0...v0.2.0
