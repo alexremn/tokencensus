@@ -30,7 +30,7 @@ jobs:
           go-version: stable
           cache: false
       - id: census
-        uses: alexremn/tokencensus@v0.4.0
+        uses: alexremn/tokencensus@v0.5.0
         with:
           fail-on: high
           # counts keeps paths and key names out of the log and the step summary,
