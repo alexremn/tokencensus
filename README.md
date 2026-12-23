@@ -180,7 +180,8 @@ the root of the repository:
   when the entry is for `generic-secret`.
 - **An entry for a setting covers what its rule covers.** A job that starts to check out the pull request, or that moves to
   a riskier runner or trigger, gets another `gha-prt-*`, `gha-self-hosted-*` or `gha-custom-runner-*` rule and is reported again.
-  An entry for `gha-write-all` stays in effect when the triggers of the workflow change, also to `pull_request_target`, and one
+  So does `write-all` in a workflow that gets the trigger `pull_request_target`: `gha-write-all` becomes `gha-write-all-prt`.
+  An entry for `gha-write-all` stays in effect when the workflow gets another trigger, such as `workflow_run`, and one
   for `mcp-unpinned-endpoint` when the server changes from an unpinned package to an `http` address.
 - `scan` and `check` say how many findings were ignored, and `scan -o json` lists them with their reasons. They are
   neither in SARIF nor in the keyspan export.

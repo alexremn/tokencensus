@@ -173,6 +173,7 @@ func TestEveryFindingGetsTheInstructionThatIsTrueForIt(t *testing.T) {
 		{"keychain-login", "gh", ai, oauth, ghKeychain},
 		{"mcp-unpinned-endpoint", "cursor", mcp, "", unpinned},
 		{"gha-write-all", "github-actions", ci, "", writeAll},
+		{"gha-write-all-prt", "github-actions", ci, "", writeAll},
 		{"gha-prt-secrets", "github-actions", ci, "", targetJob},
 		{"gha-prt-checkout", "github-actions", ci, "", targetJob},
 		{"gha-self-hosted-pr", "github-actions", ci, "", selfHosted},

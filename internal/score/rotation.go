@@ -100,7 +100,7 @@ var rotation = []struct {
 		action: "Change this user's password where the cluster's front end checks it; Kubernetes itself has had no password login since 1.19. Move to an exec credential plugin."},
 	{rules: []string{"mcp-oauth-login"},
 		action: "This belongs to an OAuth login stored for an MCP server: revoke the authorisation at the service the server talks to, remove the stored login in the tool and authenticate again. If it is a client secret you registered, rotate it at that service."},
-	{rules: []string{"gha-write-all"},
+	{rules: []string{"gha-write-all", "gha-write-all-prt"},
 		action: "Replace `write-all` with the scopes the job needs; set `permissions: {}` at the top level."},
 	{rules: []string{"gha-prt-secrets", "gha-prt-checkout"},
 		action: "Do not check out or run pull-request code in a `pull_request_target` job; split into an unprivileged `pull_request` job and a privileged `workflow_run` job."},

@@ -164,16 +164,16 @@
               }
             },
             {
-              "id": "gha-write-all",
-              "name": "Workflow grants write-all permissions",
+              "id": "gha-write-all-prt",
+              "name": "pull_request_target workflow grants write-all permissions",
               "shortDescription": {
-                "text": "Workflow grants write-all permissions"
+                "text": "pull_request_target workflow grants write-all permissions"
               },
               "fullDescription": {
-                "text": "GITHUB_TOKEN has write access to every scope"
+                "text": "GITHUB_TOKEN has write access to every scope, also for pull requests from forks"
               },
               "help": {
-                "text": "GITHUB_TOKEN has write access to every scope. Run `tokencensus triage` for rotation steps."
+                "text": "GITHUB_TOKEN has write access to every scope, also for pull requests from forks. Run `tokencensus triage` for rotation steps."
               },
               "defaultConfiguration": {
                 "level": "warning"
@@ -691,11 +691,11 @@
           }
         },
         {
-          "ruleId": "gha-write-all",
+          "ruleId": "gha-write-all-prt",
           "ruleIndex": 7,
           "level": "warning",
           "message": {
-            "text": "Workflow grants write-all permissions at key permissions: MEDIUM (3 points). GITHUB_TOKEN has write access to every scope (base 3)."
+            "text": "pull_request_target workflow grants write-all permissions at key permissions: MEDIUM (3 points). GITHUB_TOKEN has write access to every scope, also for pull requests from forks (base 3)."
           },
           "locations": [
             {
@@ -711,7 +711,7 @@
             }
           ],
           "partialFingerprints": {
-            "tokencensus/v1": "5da54771c8e10be8"
+            "tokencensus/v1": "cea1448d9d351ca6"
           },
           "properties": {
             "severity": "MEDIUM",

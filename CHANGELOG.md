@@ -4,6 +4,13 @@ What changed in each release.
 
 ## [Unreleased]
 
+### Changed
+
+- `permissions: write-all` in a workflow with the trigger `pull_request_target` has a rule of its own, `gha-write-all-prt`, so that an
+  entry of the ignore file for `gha-write-all` no longer accepts it there. The score is the same. If you accepted it in such a
+  workflow, change `rule` in the entry to `gha-write-all-prt`; until then the finding is reported again. Code scanning closes the
+  alert of the old rule and opens a new one.
+
 ## [0.4.0] - 2026-12-22
 
 ### Added

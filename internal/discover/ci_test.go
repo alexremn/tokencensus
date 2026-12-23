@@ -13,6 +13,7 @@ import (
 
 const (
 	whyWriteAll       = "GITHUB_TOKEN has write access to every scope"
+	whyWriteAllPRT    = "GITHUB_TOKEN has write access to every scope, also for pull requests from forks"
 	whyPRTCheckout    = "pull_request_target job checks out and can run the pull request's code with the base repository's token and secrets"
 	whyPRTSecrets     = "pull_request_target job has access to secrets; safe only while it never runs code from the pull request"
 	whySelfHostedPRT  = "pull requests from forks run on this runner with the base repository's secrets"
@@ -62,9 +63,17 @@ func TestWriteAllPermissions(t *testing.T) {
 		"no permissions key":         {"on: push\n" + jobs, ""},
 		"a map that writes contents": {"on: push\npermissions:\n  contents: write\n" + jobs, ""},
 		"read-all":                   {"on: push\npermissions: read-all\n" + jobs, ""},
+		"on pull_request":            {"on: pull_request\npermissions: write-all\n" + jobs, "2 permissions gha-write-all 3"},
+		"on pull_request_target":     {"on: pull_request_target\npermissions: write-all\n" + jobs, "2 permissions gha-write-all-prt 3"},
+		"one of several triggers":    {"on: [push, pull_request_target]\npermissions: write-all\n" + jobs, "2 permissions gha-write-all-prt 3"},
+		"a target job":               {"on: pull_request_target\n" + jobs + "    permissions: write-all\n", "5 jobs.a.permissions gha-write-all-prt 3"},
 	})
 	f := one(t, scanRepo(t, tree{workflowPath: "on: push\npermissions: write-all\n" + jobs}))
 	if f.Why != whyWriteAll || f.Title != "Workflow grants write-all permissions" {
+		t.Errorf("title %s, why %s", f.Title, f.Why)
+	}
+	f = one(t, scanRepo(t, tree{workflowPath: "on: pull_request_target\npermissions: write-all\n" + jobs}))
+	if f.Why != whyWriteAllPRT || f.Title != "pull_request_target workflow grants write-all permissions" {
 		t.Errorf("title %s, why %s", f.Title, f.Why)
 	}
 }

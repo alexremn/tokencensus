@@ -59,7 +59,7 @@ func (f *file) checkWorkflow(doc *node) {
 		for i, job := range jobs.vals {
 			at, line := inJobs.child(jobs.keys[i]), jobs.keyLines[i]
 			inherits = inherits || job.get("permissions") == nil
-			f.checkPermissions(job, at)
+			f.checkPermissions(job, at, target)
 			if target {
 				f.checkTargetJob(job, secretInEnv, at, line, other)
 			}
@@ -69,16 +69,21 @@ func (f *file) checkWorkflow(doc *node) {
 		}
 	}
 	if inherits {
-		f.checkPermissions(doc, nil)
+		f.checkPermissions(doc, nil, target)
 	}
 }
 
 // checkPermissions reports "permissions: write-all" of a workflow or a job.
-func (f *file) checkPermissions(n *node, at *place) {
-	if line, permissions := n.entry("permissions"); permissions.text() == "write-all" {
-		f.posture(at.child("permissions"), line, "gha-write-all", "Workflow grants write-all permissions", 3,
-			"GITHUB_TOKEN has write access to every scope")
+func (f *file) checkPermissions(n *node, at *place, target bool) {
+	line, permissions := n.entry("permissions")
+	if permissions.text() != "write-all" {
+		return
 	}
+	rule, title, why := "gha-write-all", "Workflow grants write-all permissions", "GITHUB_TOKEN has write access to every scope"
+	if target { // a rule of its own, so that whoever accepts the first does not accept this
+		rule, title, why = "gha-write-all-prt", "pull_request_target workflow grants write-all permissions", why+", also for pull requests from forks"
+	}
+	f.posture(at.child("permissions"), line, rule, title, 3, why)
 }
 
 // triggersOf returns the events of a workflow. A YAML 1.1 tool can have written

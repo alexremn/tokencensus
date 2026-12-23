@@ -23,7 +23,7 @@
 | HIGH | posture | - | github | - | `repo/.github/workflows/preview.yml:6` | `jobs.build.runs-on` | 10d | 0644 | pull requests from forks run on this runner with the base repository's secrets (base 4) |
 | HIGH | credential | api_key | openai | `sk-proj-…` | `~/.codex/auth.json:2` | `OPENAI_API_KEY` | 120d | 0600 | static API key (base 3); not modified for 120 days (>= 90) and no known expiry (+1) |
 | HIGH | credential | pat | github | `github_pat_…` | `~/Library/Application Support/Claude/claude_desktop_config.json:7` | `mcpServers.github.env.GITHUB_PERSONAL_ACCESS_TOKEN` | 100d | 0600 | fine-grained PAT: limited to chosen repositories and permissions (base 2); not modified for 100 days (>= 90) and no known expiry (+1); same credential found in 2 files (+1) |
-| MEDIUM | posture | - | github | - | `repo/.github/workflows/preview.yml:3` | `permissions` | 10d | 0644 | GITHUB_TOKEN has write access to every scope (base 3) |
+| MEDIUM | posture | - | github | - | `repo/.github/workflows/preview.yml:3` | `permissions` | 10d | 0644 | GITHUB_TOKEN has write access to every scope, also for pull requests from forks (base 3) |
 | MEDIUM | credential | api_key | anthropic | `sk-ant-api03-…` | `repo/services/api/.env:1` | `ANTHROPIC_API_KEY` | 10d | 0600 | static API key (base 3) |
 | MEDIUM | credential | oauth_token | anthropic | `sk-ant-oat01-…` | `~/.claude/.credentials.json:3` | `claudeAiOauth.accessToken` | 2d | 0600 | OAuth access token of a Claude account (base 3); expires within 24h (-1) |
 | MEDIUM | credential | oauth_token | anthropic | `sk-ant-ort01-…` | `~/.claude/.credentials.json:4` | `claudeAiOauth.refreshToken` | 2d | 0600 | refresh token: mints new access tokens (base 3) |
